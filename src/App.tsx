@@ -1,243 +1,572 @@
-import React, { useState, useMemo } from 'react';
-import { ExternalLink, TrendingUp, ShieldCheck, Sparkles, Filter, Calculator } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { 
+  Search, TrendingUp, DollarSign, ExternalLink, Filter, 
+  Plus, ShieldCheck, CheckCircle2, AlertCircle, Trash2, 
+  Layers, ShoppingBag, Sparkles
+} from 'lucide-react';
 
-type CategoryId = 'elektronik' | 'klader' | 'ljud' | 'spel' | 'lego' | 'ovrigt';
-
-interface ArbitrageDeal {
+interface Deal {
   id: string;
   title: string;
-  category: CategoryId;
-  buyFrom: 'Vinted' | 'Tradera';
-  buyPrice: number;
-  inboundShipping: number;
-  buyUrl: string;
-  sellTo: 'Tradera' | 'Vinted';
-  estimatedSellPrice: number;
-  sellUrl?: string;
-  netProfitSek: number;
-  profitMarginPct: number;
-  confidenceScore: number;
+  category: string;
+  vintedPrice: number;
+  vintedShipping: number;
+  traderaPrice: number;
+  traderaShipping: number;
+  vintedUrl: string;
+  traderaUrl: string;
+  notes: string;
 }
 
-const CATEGORIES: { id: CategoryId; label: string }[] = [
-  { id: 'elektronik', label: 'Elektronik' },
-  { id: 'klader', label: 'Märkeskläder & Skor' },
-  { id: 'ljud', label: 'Högtalare & Ljud' },
-  { id: 'spel', label: 'Spelkonsoler & Tillbehör' },
-  { id: 'lego', label: 'LEGO & Samlarprylar' },
-  { id: 'ovrigt', label: 'Övrigt' },
-];
-
-const INITIAL_DEALS: ArbitrageDeal[] = [
-  {
-    id: '1',
-    title: 'Sony WH-1000XM4 Trådlösa Brusreducerande Hörlurar',
-    category: 'ljud',
-    buyFrom: 'Vinted',
-    buyPrice: 850,
-    inboundShipping: 59,
-    buyUrl: 'https://www.vinted.se',
-    sellTo: 'Tradera',
-    estimatedSellPrice: 1650,
-    sellUrl: 'https://www.tradera.com',
-    netProfitSek: 535,
-    profitMarginPct: 32.4,
-    confidenceScore: 94,
-  },
-  {
-    id: '2',
-    title: 'Nintendo Switch OLED Vit (Komplett i kartong)',
-    category: 'spel',
-    buyFrom: 'Vinted',
-    buyPrice: 1600,
-    inboundShipping: 69,
-    buyUrl: 'https://www.vinted.se',
-    sellTo: 'Tradera',
-    estimatedSellPrice: 2550,
-    sellUrl: 'https://www.tradera.com',
-    netProfitSek: 643,
-    profitMarginPct: 25.2,
-    confidenceScore: 98,
-  },
-  {
-    id: '3',
-    title: 'LEGO Star Wars 75192 Millennium Falcon (Oöppnad)',
-    category: 'lego',
-    buyFrom: 'Vinted',
-    buyPrice: 5200,
-    inboundShipping: 89,
-    buyUrl: 'https://www.vinted.se',
-    sellTo: 'Tradera',
-    estimatedSellPrice: 6500,
-    sellUrl: 'https://www.tradera.com',
-    netProfitSek: 743,
-    profitMarginPct: 11.4,
-    confidenceScore: 91,
-  },
-  {
-    id: '4',
-    title: 'Acne Studios Canada Ullhalsduk Gråmelerad',
-    category: 'klader',
-    buyFrom: 'Vinted',
-    buyPrice: 450,
-    inboundShipping: 49,
-    buyUrl: 'https://www.vinted.se',
-    sellTo: 'Tradera',
-    estimatedSellPrice: 1200,
-    sellUrl: 'https://www.tradera.com',
-    netProfitSek: 550,
-    profitMarginPct: 45.8,
-    confidenceScore: 89,
-  },
-  {
-    id: '5',
-    title: 'Apple iPad 9th Gen 64GB WiFi Rymdgrå',
-    category: 'elektronik',
-    buyFrom: 'Vinted',
-    buyPrice: 1800,
-    inboundShipping: 59,
-    buyUrl: 'https://www.vinted.se',
-    sellTo: 'Tradera',
-    estimatedSellPrice: 2700,
-    sellUrl: 'https://www.tradera.com',
-    netProfitSek: 543,
-    profitMarginPct: 20.1,
-    confidenceScore: 96,
-  },
+const CATEGORIES = [
+  'Alla',
+  'Elektronik',
+  'Märkeskläder & Skor',
+  'Högtalare & Ljud',
+  'Spelkonsoler & Tillbehör',
+  'LEGO & Samlarprylar',
+  'Övrigt'
 ];
 
 export default function App() {
-  const [selectedCat, setSelectedCat] = useState<string>('alla');
+  const appId = import.meta.env.VITE_TRADERA_APP_ID || '';
+  const appKey = import.meta.env.VITE_TRADERA_APP_KEY || '';
+  const isApiConfigured = Boolean(appId && appKey);
+
+  const [activeTab, setActiveTab] = useState<'deals' | 'traderaSearch' | 'calc'>('deals');
+  const [selectedCategory, setSelectedCategory] = useState('Alla');
   const [minProfit, setMinProfit] = useState<number>(500);
 
-  const filteredDeals = useMemo(() => {
-    return INITIAL_DEALS.filter((d) => {
-      const matchCat = selectedCat === 'alla' || d.category === selectedCat;
-      const matchProfit = d.netProfitSek >= minProfit;
-      return matchCat && matchProfit;
-    });
-  }, [selectedCat, minProfit]);
+  // Exempel-arbitragefynd
+  const [deals, setDeals] = useState<Deal[]>([
+    {
+      id: '1',
+      title: 'Nintendo Switch OLED Vit (Komplett)',
+      category: 'Spelkonsoler & Tillbehör',
+      vintedPrice: 1750,
+      vintedShipping: 49,
+      traderaPrice: 2800,
+      traderaShipping: 79,
+      vintedUrl: 'https://www.vinted.se/catalog?search_text=nintendo+switch+oled',
+      traderaUrl: 'https://www.tradera.com/search?q=nintendo+switch+oled',
+      notes: 'Bra skick, säljs snabbt till fast pris på Tradera'
+    },
+    {
+      id: '2',
+      title: 'Sony WH-1000XM4 Brusreducerande',
+      category: 'Högtalare & Ljud',
+      vintedPrice: 950,
+      vintedShipping: 45,
+      traderaPrice: 1850,
+      traderaShipping: 65,
+      vintedUrl: 'https://www.vinted.se/catalog?search_text=wh-1000xm4',
+      traderaUrl: 'https://www.tradera.com/search?q=wh-1000xm4',
+      notes: 'Populära lurar, hög omsättningshastighet'
+    },
+    {
+      id: '3',
+      title: 'LEGO Star Wars Millennium Falcon 75257',
+      category: 'LEGO & Samlarprylar',
+      vintedPrice: 850,
+      vintedShipping: 59,
+      traderaPrice: 1650,
+      traderaShipping: 89,
+      vintedUrl: 'https://www.vinted.se/catalog?search_text=lego+75257',
+      traderaUrl: 'https://www.tradera.com/search?q=lego+75257',
+      notes: 'Oöppnad kartong, samlarvärde'
+    },
+    {
+      id: '4',
+      title: 'Arc\'teryx Beta LT Jacka (Herr M)',
+      category: 'Märkeskläder & Skor',
+      vintedPrice: 1900,
+      vintedShipping: 49,
+      traderaPrice: 3100,
+      traderaShipping: 69,
+      vintedUrl: 'https://www.vinted.se/catalog?search_text=arcteryx+beta+lt',
+      traderaUrl: 'https://www.tradera.com/search?q=arcteryx+beta+lt',
+      notes: 'Gore-Tex i toppskick, hög efterfrågan på hösten'
+    }
+  ]);
+
+  // Vinstberäkning
+  const calculateProfit = (vintedPrice: number, vintedShipping: number, traderaPrice: number) => {
+    // Vinted köparskydd: 8 kr fast + 5% av varuvärdet
+    const vintedProtection = 8 + (vintedPrice * 0.05);
+    const totalCost = vintedPrice + vintedShipping + vintedProtection;
+
+    // Tradera provision: 10% av klubbat pris, tak på 200 kr
+    const traderaFee = Math.min(traderaPrice * 0.10, 200);
+    const netRevenue = traderaPrice - traderaFee;
+
+    const netProfit = netRevenue - totalCost;
+    const margin = totalCost > 0 ? (netProfit / totalCost) * 100 : 0;
+
+    return {
+      totalCost: Math.round(totalCost),
+      traderaFee: Math.round(traderaFee),
+      netProfit: Math.round(netProfit),
+      margin: Math.round(margin)
+    };
+  };
+
+  // Egen Kalkylator State (Steg 3)
+  const [calcTitle, setCalcTitle] = useState('');
+  const [calcCat, setCalcCat] = useState('Elektronik');
+  const [calcBuy, setCalcBuy] = useState<number>(1000);
+  const [calcBuyShip, setCalcBuyShip] = useState<number>(49);
+  const [calcSell, setCalcSell] = useState<number>(1900);
+  const [calcSellShip, setCalcSellShip] = useState<number>(69);
+
+  const customCalc = calculateProfit(calcBuy, calcBuyShip, calcSell);
+
+  const addCustomDeal = () => {
+    if (!calcTitle) return;
+    const newDeal: Deal = {
+      id: Date.now().toString(),
+      title: calcTitle,
+      category: calcCat,
+      vintedPrice: calcBuy,
+      vintedShipping: calcBuyShip,
+      traderaPrice: calcSell,
+      traderaShipping: calcSellShip,
+      vintedUrl: `https://www.vinted.se/catalog?search_text=${encodeURIComponent(calcTitle)}`,
+      traderaUrl: `https://www.tradera.com/search?q=${encodeURIComponent(calcTitle)}`,
+      notes: 'Manuellt inlagd via kalkylatorn'
+    };
+    setDeals([newDeal, ...deals]);
+    setCalcTitle('');
+    setActiveTab('deals');
+  };
+
+  // Tradera API Live Search (Steg 2)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  const searchTradera = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!searchQuery.trim()) return;
+
+    setIsSearching(true);
+    setSearchError(null);
+
+    try {
+      // Anropar via Vite-proxyn så att CORS fungerar och nycklarna hålls säkra
+      const response = await fetch(`/api-tradera/v4/search?query=${encodeURIComponent(searchQuery)}`, {
+        headers: {
+          'X-App-Id': appId,
+          'X-App-Key': appKey,
+          'Accept': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Tradera svarade med status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      const items = data.items || data.Items || [];
+      setSearchResults(items);
+    } catch (err: any) {
+      setSearchError(err.message || 'Kunde inte hämta data från Tradera.');
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  // Filtrera deals
+  const filteredDeals = deals.filter(deal => {
+    const matchCat = selectedCategory === 'Alla' || deal.category === selectedCategory;
+    const { netProfit } = calculateProfit(deal.vintedPrice, deal.vintedShipping, deal.traderaPrice);
+    const matchProfit = netProfit >= minProfit;
+    return matchCat && matchProfit;
+  });
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#f8fafc', color: '#0f172a', fontFamily: 'system-ui, sans-serif' }}>
-      <div style={{ maxWidth: 1120, margin: '0 auto', padding: '24px 16px' }}>
-        
-        {/* Header */}
-        <header style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: 16, marginBottom: 24, gap: 12 }}>
-          <div>
-            <h1 style={{ fontSize: 26, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
-              Resell Radar Sverige <Sparkles size={22} color="#f59e0b" />
-            </h1>
-            <p style={{ margin: '4px 0 0 0', fontSize: 14, color: '#64748b' }}>
-              Arbitrage mellan Vinted och Tradera med lagliga datakällor och nettovinstkalkyl.
-            </p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, backgroundColor: '#ecfdf5', color: '#065f46', padding: '6px 12px', borderRadius: 20, fontSize: 12, border: '1px solid #a7f3d0' }}>
-            <ShieldCheck size={16} /> Endast godkända datakällor (inga förbjudna botar)
-          </div>
-        </header>
-
-        {/* Filter */}
-        <div style={{ backgroundColor: '#fff', padding: 16, borderRadius: 12, border: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <Filter size={14} /> Kategori:
-            </span>
-            <button
-              onClick={() => setSelectedCat('alla')}
-              style={{ padding: '6px 12px', borderRadius: 8, fontSize: 13, border: 'none', cursor: 'pointer', backgroundColor: selectedCat === 'alla' ? '#2563eb' : '#f1f5f9', color: selectedCat === 'alla' ? '#fff' : '#334155' }}
-            >
-              Alla
-            </button>
-            {CATEGORIES.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => setSelectedCat(c.id)}
-                style={{ padding: '6px 12px', borderRadius: 8, fontSize: 13, border: 'none', cursor: 'pointer', backgroundColor: selectedCat === c.id ? '#2563eb' : '#f1f5f9', color: selectedCat === c.id ? '#fff' : '#334155' }}
-              >
-                {c.label}
-              </button>
-            ))}
+    <div style={{ minHeight: '100vh', backgroundColor: '#0f172a', color: '#f8fafc', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+      {/* Top Header */}
+      <header style={{ borderBottom: '1px solid #1e293b', backgroundColor: '#1e293b80', backdropFilter: 'blur(8px)', padding: '16px 24px', position: 'sticky', top: 0, zIndex: 10 }}>
+        <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div style={{ backgroundColor: '#38bdf8', color: '#0f172a', padding: '8px', borderRadius: '8px', display: 'flex' }}>
+              <TrendingUp size={24} />
+            </div>
+            <div>
+              <h1 style={{ fontSize: '20px', fontWeight: 'bold', margin: 0, letterSpacing: '-0.02em' }}>Resell Radar Sverige</h1>
+              <p style={{ fontSize: '12px', color: '#94a3b8', margin: 0 }}>Vinted ➔ Tradera Arbitrage Dashboard</p>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <label style={{ fontSize: 13, fontWeight: 600, color: '#475569' }}>Minsta nettovinst:</label>
-            <input
-              type="number"
-              value={minProfit}
-              onChange={(e) => setMinProfit(Number(e.target.value) || 0)}
-              style={{ width: 90, padding: '6px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 14, fontWeight: 600, textAlign: 'right' }}
-            />
-            <span style={{ fontSize: 13, color: '#64748b' }}>SEK</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', backgroundColor: isApiConfigured ? '#064e3b' : '#7f1d1d', color: isApiConfigured ? '#6ee7b7' : '#fca5a5', padding: '6px 12px', borderRadius: '20px', border: `1px solid ${isApiConfigured ? '#059669' : '#b91c1c'}` }}>
+              {isApiConfigured ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+              <span>{isApiConfigured ? 'Tradera API Aktivt' : 'Nycklar saknas i .env.local'}</span>
+            </div>
           </div>
         </div>
+      </header>
 
-        {/* Deals Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 20 }}>
-          {filteredDeals.map((deal) => (
-            <div key={deal.id} style={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 18, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#64748b', marginBottom: 8, textTransform: 'uppercase', fontWeight: 700 }}>
-                  <span style={{ color: '#2563eb' }}>{deal.category}</span>
-                  <span style={{ backgroundColor: '#f1f5f9', padding: '2px 6px', borderRadius: 4 }}>{deal.confidenceScore}% match</span>
-                </div>
-                <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 14px 0', lineHeight: 1.4 }}>{deal.title}</h3>
+      {/* Main Container */}
+      <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 16px' }}>
+        
+        {/* Navigation Tabs */}
+        <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', borderBottom: '1px solid #1e293b', paddingBottom: '12px' }}>
+          <button
+            onClick={() => setActiveTab('deals')}
+            style={{
+              padding: '10px 18px',
+              borderRadius: '8px',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontWeight: 600,
+              backgroundColor: activeTab === 'deals' ? '#38bdf8' : '#1e293b',
+              color: activeTab === 'deals' ? '#0f172a' : '#94a3b8'
+            }}
+          >
+            <Sparkles size={18} />
+            Aktuella Fynd ({filteredDeals.length})
+          </button>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, backgroundColor: '#f8fafc', padding: 12, borderRadius: 8, marginBottom: 16 }}>
-                  <div>
-                    <span style={{ fontSize: 11, color: '#64748b', display: 'block' }}>Köp på {deal.buyFrom}:</span>
-                    <strong style={{ fontSize: 15 }}>{deal.buyPrice} kr</strong>
-                    <span style={{ fontSize: 10, color: '#94a3b8', display: 'block' }}>inkl. skydd & frakt</span>
-                  </div>
-                  <div>
-                    <span style={{ fontSize: 11, color: '#64748b', display: 'block' }}>Sälj på {deal.sellTo}:</span>
-                    <strong style={{ fontSize: 15 }}>{deal.estimatedSellPrice} kr</strong>
-                    <span style={{ fontSize: 10, color: '#94a3b8', display: 'block' }}>efter 10% prov.</span>
-                  </div>
-                </div>
+          <button
+            onClick={() => setActiveTab('traderaSearch')}
+            style={{
+              padding: '10px 18px',
+              borderRadius: '8px',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontWeight: 600,
+              backgroundColor: activeTab === 'traderaSearch' ? '#38bdf8' : '#1e293b',
+              color: activeTab === 'traderaSearch' ? '#0f172a' : '#94a3b8'
+            }}
+          >
+            <Search size={18} />
+            Live Tradera Priskoll
+          </button>
+
+          <button
+            onClick={() => setActiveTab('calc')}
+            style={{
+              padding: '10px 18px',
+              borderRadius: '8px',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontWeight: 600,
+              backgroundColor: activeTab === 'calc' ? '#38bdf8' : '#1e293b',
+              color: activeTab === 'calc' ? '#0f172a' : '#94a3b8'
+            }}
+          >
+            <Plus size={18} />
+            Egen Kalkylator
+          </button>
+        </div>
+
+        {/* TAB 1: ARBITRAGE FYND */}
+        {activeTab === 'deals' && (
+          <div>
+            {/* Filter Bar */}
+            <div style={{ backgroundColor: '#1e293b', padding: '16px', borderRadius: '12px', marginBottom: '24px', display: 'flex', flexWrap: 'wrap', gap: '20px', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Filter size={18} style={{ color: '#38bdf8' }} />
+                <span style={{ fontSize: '14px', fontWeight: 600 }}>Kategori:</span>
+                <select 
+                  value={selectedCategory} 
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  style={{ backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '6px', padding: '6px 12px', fontSize: '14px' }}
+                >
+                  {CATEGORIES.map(cat => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
               </div>
 
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderTop: '1px solid #f1f5f9', paddingTop: 12, marginBottom: 14 }}>
-                  <span style={{ fontSize: 13, color: '#475569', display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <TrendingUp size={16} color="#059669" /> Nettovinst:
-                  </span>
-                  <div style={{ textAlign: 'right' }}>
-                    <span style={{ fontSize: 20, fontWeight: 800, color: '#059669' }}>+{deal.netProfitSek} SEK</span>
-                    <span style={{ fontSize: 11, color: '#94a3b8', display: 'block' }}>({deal.profitMarginPct}% marginal)</span>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <a
-                    href={deal.buyUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ flex: 1, backgroundColor: '#2563eb', color: '#fff', textDecoration: 'none', padding: '8px 12px', borderRadius: 6, fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
-                  >
-                    Köpannons <ExternalLink size={13} />
-                  </a>
-                  <a
-                    href={deal.sellUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ flex: 1, backgroundColor: '#f1f5f9', color: '#334155', textDecoration: 'none', padding: '8px 12px', borderRadius: 6, fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
-                  >
-                    Referens <ExternalLink size={13} />
-                  </a>
-                </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <span style={{ fontSize: '14px', fontWeight: 600 }}>Minsta vinst:</span>
+                <input 
+                  type="range" 
+                  min="200" 
+                  max="1500" 
+                  step="50" 
+                  value={minProfit} 
+                  onChange={(e) => setMinProfit(Number(e.target.value))}
+                  style={{ cursor: 'pointer' }}
+                />
+                <span style={{ fontSize: '14px', color: '#38bdf8', fontWeight: 'bold' }}>{minProfit} kr</span>
               </div>
             </div>
-          ))}
-        </div>
 
-        {filteredDeals.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '48px 16px', backgroundColor: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', color: '#64748b' }}>
-            Inga objekt uppfyller kraven med minst {minProfit} SEK i nettovinst.
+            {/* Grid of Deals */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
+              {filteredDeals.map(deal => {
+                const profitInfo = calculateProfit(deal.vintedPrice, deal.vintedShipping, deal.traderaPrice);
+                return (
+                  <div key={deal.id} style={{ backgroundColor: '#1e293b', borderRadius: '12px', padding: '20px', border: '1px solid #334155', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                        <span style={{ fontSize: '12px', color: '#38bdf8', backgroundColor: '#0369a130', padding: '4px 8px', borderRadius: '6px' }}>{deal.category}</span>
+                        <button 
+                          onClick={() => setDeals(deals.filter(d => d.id !== deal.id))}
+                          style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer' }}
+                          title="Ta bort"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                      <h3 style={{ fontSize: '16px', fontWeight: 'bold', margin: '0 0 12px 0' }}>{deal.title}</h3>
+                      <p style={{ fontSize: '13px', color: '#94a3b8', margin: '0 0 16px 0' }}>{deal.notes}</p>
+                      
+                      {/* Price Grid */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', backgroundColor: '#0f172a', padding: '12px', borderRadius: '8px', marginBottom: '16px' }}>
+                        <div>
+                          <div style={{ fontSize: '11px', color: '#94a3b8' }}>KÖP PÅ VINTED</div>
+                          <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#f8fafc' }}>{deal.vintedPrice} kr</div>
+                          <div style={{ fontSize: '11px', color: '#64748b' }}>Totalkostnad: ~{profitInfo.totalCost} kr</div>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '11px', color: '#94a3b8' }}>SÄLJ PÅ TRADERA</div>
+                          <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#f8fafc' }}>{deal.traderaPrice} kr</div>
+                          <div style={{ fontSize: '11px', color: '#64748b' }}>Tradera-avgift: ~{profitInfo.traderaFee} kr</div>
+                        </div>
+                      </div>
+
+                      {/* Net profit highlight */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#064e3b40', border: '1px solid #059669', padding: '10px 14px', borderRadius: '8px', marginBottom: '16px' }}>
+                        <div>
+                          <div style={{ fontSize: '11px', color: '#6ee7b7' }}>BERÄKNAD NETTOVINST</div>
+                          <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#34d399' }}>+{profitInfo.netProfit} kr</div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontSize: '11px', color: '#6ee7b7' }}>MARGINAL</div>
+                          <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#34d399' }}>+{profitInfo.margin}%</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Action buttons */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                      <a 
+                        href={deal.vintedUrl} 
+                        target="_blank" 
+                        rel="noreferrer"
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', backgroundColor: '#0284c7', color: 'white', padding: '8px', borderRadius: '6px', textDecoration: 'none', fontSize: '13px', fontWeight: 600 }}
+                      >
+                        Sök Vinted <ExternalLink size={14} />
+                      </a>
+                      <a 
+                        href={deal.traderaUrl} 
+                        target="_blank" 
+                        rel="noreferrer"
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', backgroundColor: '#f59e0b', color: '#0f172a', padding: '8px', borderRadius: '6px', textDecoration: 'none', fontSize: '13px', fontWeight: 600 }}
+                      >
+                        Sök Tradera <ExternalLink size={14} />
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
-      </div>
+        {/* TAB 2: LIVE TRADERA SEARCH */}
+        {activeTab === 'traderaSearch' && (
+          <div style={{ backgroundColor: '#1e293b', borderRadius: '12px', padding: '24px', border: '1px solid #334155' }}>
+            <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: '0 0 8px 0' }}>Sök direkt via Traderas REST API</h2>
+            <p style={{ fontSize: '14px', color: '#94a3b8', margin: '0 0 20px 0' }}>
+              Testa vad produkter säljs för just nu på Tradera. Appen gör ett säkert anrop via din lokala Vite-proxy.
+            </p>
+
+            <form onSubmit={searchTradera} style={{ display: 'flex', gap: '8px', marginBottom: '24px' }}>
+              <input 
+                type="text" 
+                placeholder="T.ex. Nintendo Switch, Sonos Roam, Pokemon..." 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{ flex: 1, backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '8px', padding: '10px 14px', fontSize: '14px' }}
+              />
+              <button 
+                type="submit" 
+                disabled={isSearching}
+                style={{ backgroundColor: '#38bdf8', color: '#0f172a', border: 'none', borderRadius: '8px', padding: '10px 20px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Search size={18} />
+                {isSearching ? 'Söker...' : 'Sök på Tradera'}
+              </button>
+            </form>
+
+            {searchError && (
+              <div style={{ backgroundColor: '#7f1d1d40', border: '1px solid #ef4444', color: '#fca5a5', padding: '12px', borderRadius: '8px', marginBottom: '16px' }}>
+                {searchError}
+              </div>
+            )}
+
+            {searchResults.length > 0 ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
+                {searchResults.map((item: any) => (
+                  <div key={item.id || item.Id} style={{ backgroundColor: '#0f172a', borderRadius: '8px', padding: '14px', border: '1px solid #334155' }}>
+                    {item.thumbnailLink || item.ThumbnailLink ? (
+                      <img 
+                        src={item.thumbnailLink || item.ThumbnailLink} 
+                        alt="" 
+                        style={{ width: '100%', height: '140px', objectFit: 'cover', borderRadius: '6px', marginBottom: '8px' }} 
+                      />
+                    ) : null}
+                    <div style={{ fontWeight: 'bold', fontSize: '14px', marginBottom: '6px' }}>
+                      {item.shortDescription || item.ShortDescription || item.title || 'Annons'}
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
+                      <div>
+                        <div style={{ fontSize: '11px', color: '#94a3b8' }}>PRIS / BUD</div>
+                        <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#38bdf8' }}>
+                          {item.buyItNowPrice || item.BuyItNowPrice || item.maxBid || item.MaxBid || 'Se annons'} kr
+                        </div>
+                      </div>
+                      <a 
+                        href={`https://www.tradera.com/item/${item.id || item.Id}`} 
+                        target="_blank" 
+                        rel="noreferrer"
+                        style={{ color: '#f59e0b', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', textDecoration: 'none' }}
+                      >
+                        Öppna <ExternalLink size={12} />
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              !isSearching && (
+                <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
+                  Gör en sökning ovan för att hämta live-annonser från Tradera!
+                </div>
+              )
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: EGEN KALKYLATOR */}
+        {activeTab === 'calc' && (
+          <div style={{ backgroundColor: '#1e293b', borderRadius: '12px', padding: '24px', border: '1px solid #334155', maxWidth: '700px', margin: '0 auto' }}>
+            <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: '0 0 8px 0' }}>Kalkylator för egna objekt</h2>
+            <p style={{ fontSize: '14px', color: '#94a3b8', margin: '0 0 20px 0' }}>
+              Hittat något spännande på Vinted? Skriv in priserna här för att direkt se om affären ger över 500 kr i nettovinst efter alla avgifter.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>Objektets namn</label>
+                <input 
+                  type="text" 
+                  placeholder="T.ex. Apple AirPods Max Space Gray" 
+                  value={calcTitle}
+                  onChange={(e) => setCalcTitle(e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '8px', padding: '10px 14px', fontSize: '14px' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>Kategori</label>
+                <select 
+                  value={calcCat}
+                  onChange={(e) => setCalcCat(e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '8px', padding: '10px 14px', fontSize: '14px' }}
+                >
+                  {CATEGORIES.filter(c => c !== 'Alla').map(cat => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>Inköpspris Vinted (SEK)</label>
+                  <input 
+                    type="number" 
+                    value={calcBuy}
+                    onChange={(e) => setCalcBuy(Number(e.target.value))}
+                    style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '8px', padding: '10px 14px', fontSize: '14px' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>Vinted Frakt (SEK)</label>
+                  <input 
+                    type="number" 
+                    value={calcBuyShip}
+                    onChange={(e) => setCalcBuyShip(Number(e.target.value))}
+                    style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '8px', padding: '10px 14px', fontSize: '14px' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>Planerat Tradera-pris (SEK)</label>
+                  <input 
+                    type="number" 
+                    value={calcSell}
+                    onChange={(e) => setCalcSell(Number(e.target.value))}
+                    style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '8px', padding: '10px 14px', fontSize: '14px' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>Tradera Köparfrakt (SEK)</label>
+                  <input 
+                    type="number" 
+                    value={calcSellShip}
+                    onChange={(e) => setCalcSellShip(Number(e.target.value))}
+                    style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '8px', padding: '10px 14px', fontSize: '14px' }}
+                  />
+                </div>
+              </div>
+
+              {/* Vinstsammanställning */}
+              <div style={{ backgroundColor: '#0f172a', padding: '16px', borderRadius: '8px', border: '1px solid #334155', marginTop: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
+                  <span style={{ color: '#94a3b8' }}>Total Vinted-kostnad (inkl köparskydd & frakt):</span>
+                  <span>{customCalc.totalCost} kr</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
+                  <span style={{ color: '#94a3b8' }}>Tradera provision (10%, max 200 kr):</span>
+                  <span>-{customCalc.traderaFee} kr</span>
+                </div>
+                <div style={{ borderTop: '1px solid #334155', paddingTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 'bold' }}>Nettovinst:</span>
+                  <span style={{ fontSize: '20px', fontWeight: 'bold', color: customCalc.netProfit >= 500 ? '#34d399' : '#f87171' }}>
+                    +{customCalc.netProfit} kr ({customCalc.margin}%)
+                  </span>
+                </div>
+              </div>
+
+              <button 
+                onClick={addCustomDeal}
+                disabled={!calcTitle}
+                style={{
+                  backgroundColor: calcTitle ? '#38bdf8' : '#334155',
+                  color: calcTitle ? '#0f172a' : '#94a3b8',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  fontWeight: 'bold',
+                  cursor: calcTitle ? 'pointer' : 'not-allowed',
+                  marginTop: '12px'
+                }}
+              >
+                Spara objekt till dashboarden
+              </button>
+            </div>
+          </div>
+        )}
+
+      </main>
     </div>
   );
 }
