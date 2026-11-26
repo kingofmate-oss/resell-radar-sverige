@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Search, TrendingUp, DollarSign, ExternalLink, Filter, 
-  Plus, ShieldCheck, CheckCircle2, AlertCircle, Trash2, 
-  Layers, ShoppingBag, Sparkles
+import {
+  Search, TrendingUp, ExternalLink, Filter,
+  Plus, CheckCircle2, AlertCircle, Trash2,
+  Sparkles
 } from 'lucide-react';
+import { calculateProfit, formatSigned } from './profit.ts';
 
 interface Deal {
   id: string;
@@ -28,6 +29,53 @@ const CATEGORIES = [
   'Övrigt'
 ];
 
+const STORAGE_KEY = 'resell-radar.deals.v1';
+
+const dealProfit = (deal: Deal) =>
+  calculateProfit({
+    buyPrice: deal.vintedPrice,
+    buyShipping: deal.vintedShipping,
+    sellPrice: deal.traderaPrice,
+    sellShipping: deal.traderaShipping,
+  });
+
+const isDeal = (d: unknown): d is Deal => {
+  if (typeof d !== 'object' || d === null) return false;
+  const o = d as Record<string, unknown>;
+  return (
+    typeof o.id === 'string' && typeof o.title === 'string' && typeof o.category === 'string' &&
+    typeof o.vintedPrice === 'number' && typeof o.vintedShipping === 'number' &&
+    typeof o.traderaPrice === 'number' && typeof o.traderaShipping === 'number' &&
+    typeof o.vintedUrl === 'string' && typeof o.traderaUrl === 'string' && typeof o.notes === 'string'
+  );
+};
+
+// Läser sparade fynd. Returnerar null om inget finns sparat eller om datan är trasig.
+const loadDeals = (): Deal[] | null => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter(isDeal) : null;
+  } catch {
+    return null;
+  }
+};
+
+const saveDeals = (deals: Deal[]) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(deals));
+  } catch {
+    // Lagring kan vara blockerad (t.ex. privat läge). Appen fungerar ändå, men sparar inte.
+  }
+};
+
+// Belopp från ett nummerfält: tomt eller negativt blir 0.
+const toAmount = (value: string) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
 export default function App() {
   const appId = import.meta.env.VITE_TRADERA_APP_ID || '';
   const appKey = import.meta.env.VITE_TRADERA_APP_KEY || '';
@@ -37,8 +85,8 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState('Alla');
   const [minProfit, setMinProfit] = useState<number>(500);
 
-  // Exempel-arbitragefynd
-  const [deals, setDeals] = useState<Deal[]>([
+  // Sparade fynd från localStorage, annars exempelfynden nedan
+  const [deals, setDeals] = useState<Deal[]>(() => loadDeals() ?? [
     {
       id: '1',
       title: 'Nintendo Switch OLED Vit (Komplett)',
@@ -89,26 +137,9 @@ export default function App() {
     }
   ]);
 
-  // Vinstberäkning
-  const calculateProfit = (vintedPrice: number, vintedShipping: number, traderaPrice: number) => {
-    // Vinted köparskydd: 8 kr fast + 5% av varuvärdet
-    const vintedProtection = 8 + (vintedPrice * 0.05);
-    const totalCost = vintedPrice + vintedShipping + vintedProtection;
-
-    // Tradera provision: 10% av klubbat pris, tak på 200 kr
-    const traderaFee = Math.min(traderaPrice * 0.10, 200);
-    const netRevenue = traderaPrice - traderaFee;
-
-    const netProfit = netRevenue - totalCost;
-    const margin = totalCost > 0 ? (netProfit / totalCost) * 100 : 0;
-
-    return {
-      totalCost: Math.round(totalCost),
-      traderaFee: Math.round(traderaFee),
-      netProfit: Math.round(netProfit),
-      margin: Math.round(margin)
-    };
-  };
+  useEffect(() => {
+    saveDeals(deals);
+  }, [deals]);
 
   // Egen Kalkylator State (Steg 3)
   const [calcTitle, setCalcTitle] = useState('');
@@ -118,10 +149,15 @@ export default function App() {
   const [calcSell, setCalcSell] = useState<number>(1900);
   const [calcSellShip, setCalcSellShip] = useState<number>(69);
 
-  const customCalc = calculateProfit(calcBuy, calcBuyShip, calcSell);
+  const customCalc = calculateProfit({
+    buyPrice: calcBuy,
+    buyShipping: calcBuyShip,
+    sellPrice: calcSell,
+    sellShipping: calcSellShip,
+  });
 
   const addCustomDeal = () => {
-    if (!calcTitle) return;
+    if (!calcTitle.trim()) return;
     const newDeal: Deal = {
       id: Date.now().toString(),
       title: calcTitle,
@@ -134,7 +170,10 @@ export default function App() {
       traderaUrl: `https://www.tradera.com/search?q=${encodeURIComponent(calcTitle)}`,
       notes: 'Manuellt inlagd via kalkylatorn'
     };
-    setDeals([newDeal, ...deals]);
+    setDeals(prev => [newDeal, ...prev]);
+    // Se till att det nya objektet syns direkt, även om filtret annars skulle dölja det
+    if (selectedCategory !== 'Alla' && selectedCategory !== calcCat) setSelectedCategory('Alla');
+    if (customCalc.netProfit < minProfit) setMinProfit(0);
     setCalcTitle('');
     setActiveTab('deals');
   };
@@ -179,8 +218,8 @@ export default function App() {
   // Filtrera deals
   const filteredDeals = deals.filter(deal => {
     const matchCat = selectedCategory === 'Alla' || deal.category === selectedCategory;
-    const { netProfit } = calculateProfit(deal.vintedPrice, deal.vintedShipping, deal.traderaPrice);
-    const matchProfit = netProfit >= minProfit;
+    // minProfit 0 betyder "visa alla", även objekt med förlust
+    const matchProfit = minProfit === 0 || dealProfit(deal).netProfit >= minProfit;
     return matchCat && matchProfit;
   });
 
@@ -294,28 +333,29 @@ export default function App() {
                 <span style={{ fontSize: '14px', fontWeight: 600 }}>Minsta vinst:</span>
                 <input 
                   type="range" 
-                  min="200" 
-                  max="1500" 
-                  step="50" 
-                  value={minProfit} 
+                  min="0"
+                  max="1500"
+                  step="50"
+                  value={minProfit}
                   onChange={(e) => setMinProfit(Number(e.target.value))}
                   style={{ cursor: 'pointer' }}
                 />
-                <span style={{ fontSize: '14px', color: '#38bdf8', fontWeight: 'bold' }}>{minProfit} kr</span>
+                <span style={{ fontSize: '14px', color: '#38bdf8', fontWeight: 'bold' }}>{minProfit === 0 ? 'Visa alla' : `${minProfit} kr`}</span>
               </div>
             </div>
 
             {/* Grid of Deals */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
               {filteredDeals.map(deal => {
-                const profitInfo = calculateProfit(deal.vintedPrice, deal.vintedShipping, deal.traderaPrice);
+                const profitInfo = dealProfit(deal);
+                const isLoss = profitInfo.netProfit < 0;
                 return (
                   <div key={deal.id} style={{ backgroundColor: '#1e293b', borderRadius: '12px', padding: '20px', border: '1px solid #334155', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
                         <span style={{ fontSize: '12px', color: '#38bdf8', backgroundColor: '#0369a130', padding: '4px 8px', borderRadius: '6px' }}>{deal.category}</span>
                         <button 
-                          onClick={() => setDeals(deals.filter(d => d.id !== deal.id))}
+                          onClick={() => setDeals(prev => prev.filter(d => d.id !== deal.id))}
                           style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer' }}
                           title="Ta bort"
                         >
@@ -340,14 +380,14 @@ export default function App() {
                       </div>
 
                       {/* Net profit highlight */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#064e3b40', border: '1px solid #059669', padding: '10px 14px', borderRadius: '8px', marginBottom: '16px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: isLoss ? '#7f1d1d40' : '#064e3b40', border: `1px solid ${isLoss ? '#ef4444' : '#059669'}`, padding: '10px 14px', borderRadius: '8px', marginBottom: '16px' }}>
                         <div>
-                          <div style={{ fontSize: '11px', color: '#6ee7b7' }}>BERÄKNAD NETTOVINST</div>
-                          <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#34d399' }}>+{profitInfo.netProfit} kr</div>
+                          <div style={{ fontSize: '11px', color: isLoss ? '#fca5a5' : '#6ee7b7' }}>BERÄKNAD NETTOVINST</div>
+                          <div style={{ fontSize: '20px', fontWeight: 'bold', color: isLoss ? '#f87171' : '#34d399' }}>{formatSigned(profitInfo.netProfit)} kr</div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontSize: '11px', color: '#6ee7b7' }}>MARGINAL</div>
-                          <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#34d399' }}>+{profitInfo.margin}%</div>
+                          <div style={{ fontSize: '11px', color: isLoss ? '#fca5a5' : '#6ee7b7' }}>MARGINAL</div>
+                          <div style={{ fontSize: '16px', fontWeight: 'bold', color: isLoss ? '#f87171' : '#34d399' }}>{formatSigned(profitInfo.margin)}%</div>
                         </div>
                       </div>
                     </div>
@@ -412,7 +452,9 @@ export default function App() {
 
             {searchResults.length > 0 ? (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
-                {searchResults.map((item: any) => (
+                {searchResults.map((item: any) => {
+                  const price = item.buyItNowPrice ?? item.BuyItNowPrice ?? item.maxBid ?? item.MaxBid;
+                  return (
                   <div key={item.id || item.Id} style={{ backgroundColor: '#0f172a', borderRadius: '8px', padding: '14px', border: '1px solid #334155' }}>
                     {item.thumbnailLink || item.ThumbnailLink ? (
                       <img 
@@ -428,7 +470,7 @@ export default function App() {
                       <div>
                         <div style={{ fontSize: '11px', color: '#94a3b8' }}>PRIS / BUD</div>
                         <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#38bdf8' }}>
-                          {item.buyItNowPrice || item.BuyItNowPrice || item.maxBid || item.MaxBid || 'Se annons'} kr
+                          {price != null && price !== '' ? `${price} kr` : 'Se annons'}
                         </div>
                       </div>
                       <a 
@@ -441,7 +483,8 @@ export default function App() {
                       </a>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               !isSearching && (
@@ -490,18 +533,20 @@ export default function App() {
                 <div>
                   <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>Inköpspris Vinted (SEK)</label>
                   <input 
-                    type="number" 
+                    type="number"
+                    min="0"
                     value={calcBuy}
-                    onChange={(e) => setCalcBuy(Number(e.target.value))}
+                    onChange={(e) => setCalcBuy(toAmount(e.target.value))}
                     style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '8px', padding: '10px 14px', fontSize: '14px' }}
                   />
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>Vinted Frakt (SEK)</label>
                   <input 
-                    type="number" 
+                    type="number"
+                    min="0"
                     value={calcBuyShip}
-                    onChange={(e) => setCalcBuyShip(Number(e.target.value))}
+                    onChange={(e) => setCalcBuyShip(toAmount(e.target.value))}
                     style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '8px', padding: '10px 14px', fontSize: '14px' }}
                   />
                 </div>
@@ -511,18 +556,20 @@ export default function App() {
                 <div>
                   <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>Planerat Tradera-pris (SEK)</label>
                   <input 
-                    type="number" 
+                    type="number"
+                    min="0"
                     value={calcSell}
-                    onChange={(e) => setCalcSell(Number(e.target.value))}
+                    onChange={(e) => setCalcSell(toAmount(e.target.value))}
                     style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '8px', padding: '10px 14px', fontSize: '14px' }}
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>Tradera Köparfrakt (SEK)</label>
+                  <label style={{ display: 'block', fontSize: '13px', color: '#94a3b8', marginBottom: '6px' }}>Din frakt när du skickar (SEK)</label>
                   <input 
-                    type="number" 
+                    type="number"
+                    min="0"
                     value={calcSellShip}
-                    onChange={(e) => setCalcSellShip(Number(e.target.value))}
+                    onChange={(e) => setCalcSellShip(toAmount(e.target.value))}
                     style={{ width: '100%', boxSizing: 'border-box', backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '8px', padding: '10px 14px', fontSize: '14px' }}
                   />
                 </div>
@@ -531,7 +578,7 @@ export default function App() {
               {/* Vinstsammanställning */}
               <div style={{ backgroundColor: '#0f172a', padding: '16px', borderRadius: '8px', border: '1px solid #334155', marginTop: '12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
-                  <span style={{ color: '#94a3b8' }}>Total Vinted-kostnad (inkl köparskydd & frakt):</span>
+                  <span style={{ color: '#94a3b8' }}>Total kostnad (köp, köparskydd {customCalc.vintedProtection} kr, båda frakterna):</span>
                   <span>{customCalc.totalCost} kr</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
@@ -541,22 +588,22 @@ export default function App() {
                 <div style={{ borderTop: '1px solid #334155', paddingTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontWeight: 'bold' }}>Nettovinst:</span>
                   <span style={{ fontSize: '20px', fontWeight: 'bold', color: customCalc.netProfit >= 500 ? '#34d399' : '#f87171' }}>
-                    +{customCalc.netProfit} kr ({customCalc.margin}%)
+                    {formatSigned(customCalc.netProfit)} kr ({formatSigned(customCalc.margin)}%)
                   </span>
                 </div>
               </div>
 
               <button 
                 onClick={addCustomDeal}
-                disabled={!calcTitle}
+                disabled={!calcTitle.trim()}
                 style={{
-                  backgroundColor: calcTitle ? '#38bdf8' : '#334155',
-                  color: calcTitle ? '#0f172a' : '#94a3b8',
+                  backgroundColor: calcTitle.trim() ? '#38bdf8' : '#334155',
+                  color: calcTitle.trim() ? '#0f172a' : '#94a3b8',
                   padding: '12px',
                   borderRadius: '8px',
                   border: 'none',
                   fontWeight: 'bold',
-                  cursor: calcTitle ? 'pointer' : 'not-allowed',
+                  cursor: calcTitle.trim() ? 'pointer' : 'not-allowed',
                   marginTop: '12px'
                 }}
               >
