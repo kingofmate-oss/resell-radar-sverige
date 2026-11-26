@@ -1,32 +1,29 @@
-# React + TypeScript + Vite
+# Resell Radar Sverige
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Dashboard för Vinted → Tradera-arbitrage: aktuella fynd, live-priskoll mot Traderas API och en vinstkalkylator. Finns som webbapp och som Android-app (via [Capacitor](https://capacitorjs.com)).
 
-Currently, two official plugins are available:
+## Installera på Android
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Varje push till GitHub bygger en APK-fil automatiskt (arbetsflödet **Bygg Android-app** under fliken *Actions*).
+2. Öppna den senaste körningen och ladda ner artefakten **resell-radar-apk** (en zip med `app-debug.apk`).
+3. Packa upp och öppna `app-debug.apk` på telefonen. Tillåt "installera okända appar" för webbläsaren/filhanteraren när Android frågar.
 
-## React Compiler
+### Tradera-sökning i appen
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Live-sökningen behöver Tradera-nycklar. Lägg in dem som repository secrets på GitHub (*Settings → Secrets and variables → Actions*):
 
-## Expanding the Oxlint configuration
+- `VITE_TRADERA_APP_ID`
+- `VITE_TRADERA_APP_KEY`
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+Nycklarna byggs in i appen, så dela inte APK-filen med andra.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+## Utveckling
+
+```bash
+npm install
+npm run dev            # webbversion med Vite-proxy mot Tradera (nycklar i .env.local)
+npm run android:sync   # bygg webben och kopiera in i android/
+npm run android:open   # öppna projektet i Android Studio
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Fynd sparas lokalt på enheten (localStorage) och finns kvar när appen startas om.

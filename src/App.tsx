@@ -1,9 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Search, TrendingUp, DollarSign, ExternalLink, Filter, 
-  Plus, ShieldCheck, CheckCircle2, AlertCircle, Trash2, 
-  Layers, ShoppingBag, Sparkles
+import { Capacitor } from '@capacitor/core';
+import {
+  Search, TrendingUp, ExternalLink, Filter,
+  Plus, CheckCircle2, AlertCircle, Trash2, Sparkles
 } from 'lucide-react';
+
+// I Android-appen finns ingen Vite-proxy: där anropas Tradera direkt via
+// Capacitors nativa HTTP (se capacitor.config.ts). I webbläsaren används proxyn.
+const TRADERA_API_BASE = Capacitor.isNativePlatform() ? 'https://api.tradera.com' : '/api-tradera';
+const DEALS_STORAGE_KEY = 'resell-radar-deals';
 
 interface Deal {
   id: string;
@@ -38,7 +43,7 @@ export default function App() {
   const [minProfit, setMinProfit] = useState<number>(500);
 
   // Exempel-arbitragefynd
-  const [deals, setDeals] = useState<Deal[]>([
+  const defaultDeals: Deal[] = [
     {
       id: '1',
       title: 'Nintendo Switch OLED Vit (Komplett)',
@@ -87,7 +92,26 @@ export default function App() {
       traderaUrl: 'https://www.tradera.com/search?q=arcteryx+beta+lt',
       notes: 'Gore-Tex i toppskick, hög efterfrågan på hösten'
     }
-  ]);
+  ];
+
+  // Fynd sparas lokalt på enheten så att de finns kvar när appen startas om
+  const [deals, setDeals] = useState<Deal[]>(() => {
+    try {
+      const saved = localStorage.getItem(DEALS_STORAGE_KEY);
+      if (saved) return JSON.parse(saved) as Deal[];
+    } catch {
+      // ignorera trasig eller otillgänglig lagring
+    }
+    return defaultDeals;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DEALS_STORAGE_KEY, JSON.stringify(deals));
+    } catch {
+      // lagring kan vara blockerad; appen fungerar ändå
+    }
+  }, [deals]);
 
   // Vinstberäkning
   const calculateProfit = (vintedPrice: number, vintedShipping: number, traderaPrice: number) => {
@@ -153,8 +177,8 @@ export default function App() {
     setSearchError(null);
 
     try {
-      // Anropar via Vite-proxyn så att CORS fungerar och nycklarna hålls säkra
-      const response = await fetch(`/api-tradera/v4/search?query=${encodeURIComponent(searchQuery)}`, {
+      // Webb: via Vite-proxyn (CORS). Android: direkt via nativ HTTP.
+      const response = await fetch(`${TRADERA_API_BASE}/v4/search?query=${encodeURIComponent(searchQuery)}`, {
         headers: {
           'X-App-Id': appId,
           'X-App-Key': appKey,
@@ -187,7 +211,7 @@ export default function App() {
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#0f172a', color: '#f8fafc', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
       {/* Top Header */}
-      <header style={{ borderBottom: '1px solid #1e293b', backgroundColor: '#1e293b80', backdropFilter: 'blur(8px)', padding: '16px 24px', position: 'sticky', top: 0, zIndex: 10 }}>
+      <header style={{ borderBottom: '1px solid #1e293b', backgroundColor: '#1e293b80', backdropFilter: 'blur(8px)', padding: 'calc(16px + env(safe-area-inset-top)) 16px 16px', position: 'sticky', top: 0, zIndex: 10 }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{ backgroundColor: '#38bdf8', color: '#0f172a', padding: '8px', borderRadius: '8px', display: 'flex' }}>
@@ -202,7 +226,7 @@ export default function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', backgroundColor: isApiConfigured ? '#064e3b' : '#7f1d1d', color: isApiConfigured ? '#6ee7b7' : '#fca5a5', padding: '6px 12px', borderRadius: '20px', border: `1px solid ${isApiConfigured ? '#059669' : '#b91c1c'}` }}>
               {isApiConfigured ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-              <span>{isApiConfigured ? 'Tradera API Aktivt' : 'Nycklar saknas i .env.local'}</span>
+              <span>{isApiConfigured ? 'Tradera API Aktivt' : 'Tradera-nycklar saknas'}</span>
             </div>
           </div>
         </div>
@@ -212,11 +236,13 @@ export default function App() {
       <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 16px' }}>
         
         {/* Navigation Tabs */}
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', borderBottom: '1px solid #1e293b', paddingBottom: '12px' }}>
+        <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', borderBottom: '1px solid #1e293b', paddingBottom: '12px', overflowX: 'auto' }}>
           <button
             onClick={() => setActiveTab('deals')}
             style={{
               padding: '10px 18px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               borderRadius: '8px',
               border: 'none',
               cursor: 'pointer',
@@ -236,6 +262,8 @@ export default function App() {
             onClick={() => setActiveTab('traderaSearch')}
             style={{
               padding: '10px 18px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               borderRadius: '8px',
               border: 'none',
               cursor: 'pointer',
@@ -255,6 +283,8 @@ export default function App() {
             onClick={() => setActiveTab('calc')}
             style={{
               padding: '10px 18px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               borderRadius: '8px',
               border: 'none',
               cursor: 'pointer',
@@ -290,7 +320,7 @@ export default function App() {
                 </select>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '14px', fontWeight: 600 }}>Minsta vinst:</span>
                 <input 
                   type="range" 
@@ -306,7 +336,7 @@ export default function App() {
             </div>
 
             {/* Grid of Deals */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: '20px' }}>
               {filteredDeals.map(deal => {
                 const profitInfo = calculateProfit(deal.vintedPrice, deal.vintedShipping, deal.traderaPrice);
                 return (
@@ -380,19 +410,19 @@ export default function App() {
 
         {/* TAB 2: LIVE TRADERA SEARCH */}
         {activeTab === 'traderaSearch' && (
-          <div style={{ backgroundColor: '#1e293b', borderRadius: '12px', padding: '24px', border: '1px solid #334155' }}>
+          <div style={{ backgroundColor: '#1e293b', borderRadius: '12px', padding: '16px', border: '1px solid #334155' }}>
             <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: '0 0 8px 0' }}>Sök direkt via Traderas REST API</h2>
             <p style={{ fontSize: '14px', color: '#94a3b8', margin: '0 0 20px 0' }}>
-              Testa vad produkter säljs för just nu på Tradera. Appen gör ett säkert anrop via din lokala Vite-proxy.
+              Testa vad produkter säljs för just nu på Tradera. Sökningen hämtar aktuella annonser direkt från Tradera.
             </p>
 
-            <form onSubmit={searchTradera} style={{ display: 'flex', gap: '8px', marginBottom: '24px' }}>
+            <form onSubmit={searchTradera} style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '24px' }}>
               <input 
                 type="text" 
                 placeholder="T.ex. Nintendo Switch, Sonos Roam, Pokemon..." 
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ flex: 1, backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '8px', padding: '10px 14px', fontSize: '14px' }}
+                style={{ flex: '1 1 200px', minWidth: 0, backgroundColor: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '8px', padding: '10px 14px', fontSize: '14px' }}
               />
               <button 
                 type="submit" 
@@ -411,7 +441,7 @@ export default function App() {
             )}
 
             {searchResults.length > 0 ? (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '16px' }}>
                 {searchResults.map((item: any) => (
                   <div key={item.id || item.Id} style={{ backgroundColor: '#0f172a', borderRadius: '8px', padding: '14px', border: '1px solid #334155' }}>
                     {item.thumbnailLink || item.ThumbnailLink ? (
@@ -455,7 +485,7 @@ export default function App() {
 
         {/* TAB 3: EGEN KALKYLATOR */}
         {activeTab === 'calc' && (
-          <div style={{ backgroundColor: '#1e293b', borderRadius: '12px', padding: '24px', border: '1px solid #334155', maxWidth: '700px', margin: '0 auto' }}>
+          <div style={{ backgroundColor: '#1e293b', borderRadius: '12px', padding: '16px', border: '1px solid #334155', maxWidth: '700px', margin: '0 auto' }}>
             <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: '0 0 8px 0' }}>Kalkylator för egna objekt</h2>
             <p style={{ fontSize: '14px', color: '#94a3b8', margin: '0 0 20px 0' }}>
               Hittat något spännande på Vinted? Skriv in priserna här för att direkt se om affären ger över 500 kr i nettovinst efter alla avgifter.
@@ -530,17 +560,17 @@ export default function App() {
 
               {/* Vinstsammanställning */}
               <div style={{ backgroundColor: '#0f172a', padding: '16px', borderRadius: '8px', border: '1px solid #334155', marginTop: '12px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px', gap: '12px' }}>
                   <span style={{ color: '#94a3b8' }}>Total Vinted-kostnad (inkl köparskydd & frakt):</span>
-                  <span>{customCalc.totalCost} kr</span>
+                  <span style={{ whiteSpace: 'nowrap' }}>{customCalc.totalCost} kr</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px', gap: '12px' }}>
                   <span style={{ color: '#94a3b8' }}>Tradera provision (10%, max 200 kr):</span>
-                  <span>-{customCalc.traderaFee} kr</span>
+                  <span style={{ whiteSpace: 'nowrap' }}>-{customCalc.traderaFee} kr</span>
                 </div>
                 <div style={{ borderTop: '1px solid #334155', paddingTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontWeight: 'bold' }}>Nettovinst:</span>
-                  <span style={{ fontSize: '20px', fontWeight: 'bold', color: customCalc.netProfit >= 500 ? '#34d399' : '#f87171' }}>
+                  <span style={{ whiteSpace: 'nowrap', fontSize: '20px', fontWeight: 'bold', color: customCalc.netProfit >= 500 ? '#34d399' : '#f87171' }}>
                     +{customCalc.netProfit} kr ({customCalc.margin}%)
                   </span>
                 </div>
