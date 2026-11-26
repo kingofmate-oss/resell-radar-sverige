@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { calculateProfit } from './profit';
+import WatchTab from './WatchTab';
+import type { WatchHit } from './vintedWatcher';
 import {
   Search, TrendingUp, ExternalLink, Filter,
-  Plus, CheckCircle2, AlertCircle, Trash2, Sparkles
+  Plus, CheckCircle2, AlertCircle, Trash2, Sparkles, Bell
 } from 'lucide-react';
 
 // I Android-appen finns ingen Vite-proxy: där anropas Tradera direkt via
@@ -38,7 +41,7 @@ export default function App() {
   const appKey = import.meta.env.VITE_TRADERA_APP_KEY || '';
   const isApiConfigured = Boolean(appId && appKey);
 
-  const [activeTab, setActiveTab] = useState<'deals' | 'traderaSearch' | 'calc'>('deals');
+  const [activeTab, setActiveTab] = useState<'deals' | 'watch' | 'traderaSearch' | 'calc'>('deals');
   const [selectedCategory, setSelectedCategory] = useState('Alla');
   const [minProfit, setMinProfit] = useState<number>(500);
 
@@ -114,25 +117,7 @@ export default function App() {
   }, [deals]);
 
   // Vinstberäkning
-  const calculateProfit = (vintedPrice: number, vintedShipping: number, traderaPrice: number) => {
-    // Vinted köparskydd: 8 kr fast + 5% av varuvärdet
-    const vintedProtection = 8 + (vintedPrice * 0.05);
-    const totalCost = vintedPrice + vintedShipping + vintedProtection;
-
-    // Tradera provision: 10% av klubbat pris, tak på 200 kr
-    const traderaFee = Math.min(traderaPrice * 0.10, 200);
-    const netRevenue = traderaPrice - traderaFee;
-
-    const netProfit = netRevenue - totalCost;
-    const margin = totalCost > 0 ? (netProfit / totalCost) * 100 : 0;
-
-    return {
-      totalCost: Math.round(totalCost),
-      traderaFee: Math.round(traderaFee),
-      netProfit: Math.round(netProfit),
-      margin: Math.round(margin)
-    };
-  };
+  // Vinstberäkningen ligger i profit.ts (delas med Vinted-bevakningen)
 
   // Egen Kalkylator State (Steg 3)
   const [calcTitle, setCalcTitle] = useState('');
@@ -160,6 +145,27 @@ export default function App() {
     };
     setDeals([newDeal, ...deals]);
     setCalcTitle('');
+    setActiveTab('deals');
+  };
+
+  // Spara ett fynd från Vinted-bevakningen till dashboarden
+  const saveHitAsDeal = (hit: WatchHit) => {
+    const vintedPrice = Math.round(hit.price ?? 0);
+    const newDeal: Deal = {
+      id: `vinted-${hit.itemId}`,
+      title: hit.title,
+      category: 'Övrigt',
+      vintedPrice,
+      vintedShipping: 49,
+      traderaPrice: Math.round(hit.sellPrice ?? vintedPrice),
+      traderaShipping: 69,
+      vintedUrl: hit.url,
+      traderaUrl: `https://www.tradera.com/search?q=${encodeURIComponent(hit.query)}`,
+      notes: `Hittad av bevakningen "${hit.query}"`
+    };
+    setDeals(prev => [newDeal, ...prev.filter(d => d.id !== newDeal.id)]);
+    setSelectedCategory('Alla');
+    setMinProfit(200);
     setActiveTab('deals');
   };
 
@@ -256,6 +262,27 @@ export default function App() {
           >
             <Sparkles size={18} />
             Aktuella Fynd ({filteredDeals.length})
+          </button>
+
+          <button
+            onClick={() => setActiveTab('watch')}
+            style={{
+              padding: '10px 18px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+              borderRadius: '8px',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontWeight: 600,
+              backgroundColor: activeTab === 'watch' ? '#38bdf8' : '#1e293b',
+              color: activeTab === 'watch' ? '#0f172a' : '#94a3b8'
+            }}
+          >
+            <Bell size={18} />
+            Vinted-bevakning
           </button>
 
           <button
@@ -407,6 +434,9 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {/* VINTED-BEVAKNING */}
+        {activeTab === 'watch' && <WatchTab onSaveHit={saveHitAsDeal} />}
 
         {/* TAB 2: LIVE TRADERA SEARCH */}
         {activeTab === 'traderaSearch' && (

@@ -17,6 +17,18 @@ Live-sökningen behöver Tradera-nycklar. Lägg in dem som repository secrets p�
 
 Nycklarna byggs in i appen, så dela inte APK-filen med andra.
 
+## Vinted-bevakning
+
+Fliken **Vinted-bevakning** söker efter nya annonser på Vinted i bakgrunden och skickar en avisering direkt när något nytt matchar.
+
+- Lägg till ett sökord, valfritt maxpris och valfritt förväntat Tradera-pris (då visas uppskattad vinst i aviseringen).
+- Tryck **Starta**. En stående avisering "Bevakar Vinted" visar att bevakningen är igång; den kan stoppas därifrån.
+- Första kollen sparar bara det som redan ligger ute – du aviseras om annonser som läggs upp efter det.
+- Tryck **Tillåt bakgrundskörning** så att Android inte pausar bevakningen när skärmen är släckt.
+- Bevakningen startar om av sig själv efter omstart av telefonen om den var igång.
+
+Bevakningen använder Vinteds inofficiella webb-API (Vinted har inget öppet API). Det kan sluta fungera om Vinted ändrar något, och automatiska sökningar är inte tillåtna enligt Vinteds villkor – använd rimliga intervall.
+
 ## Utveckling
 
 ```bash
