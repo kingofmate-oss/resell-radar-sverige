@@ -1,0 +1,4 @@
+ut/
+motor/.venv/
+motor/kokoro.onnx
+motor/voices.bin

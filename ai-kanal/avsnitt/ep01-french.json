@@ -1,0 +1,87 @@
+{
+  "title": "I Pretended to Speak French. Then the Exchange Student Showed Up.",
+  "fps": 24,
+  "thumbnail": {
+    "scene": { "bg": "auditorium", "cast": [ { "id": "maya", "x": 0.27, "expr": "shocked", "look": 1 }, { "id": "camille", "x": 0.73, "expr": "laugh" } ] },
+    "zoom": 1.3, "panY": 125,
+    "html": "<div style=\"position:absolute;left:0;right:0;top:40px;text-align:center\"><span style=\"font-weight:900;font-size:124px;color:#fff;-webkit-text-stroke:18px #141018;paint-order:stroke fill;letter-spacing:-2px\">I DON'T SPEAK</span><br><span style=\"display:inline-block;margin-top:6px;font-weight:900;font-size:140px;color:#141018;background:#ffd23f;padding:0 40px;border-radius:30px;border:12px solid #141018;transform:rotate(-3deg)\">FRENCH 😳</span></div>"
+  },
+  "characters": {
+    "maya":    { "name": "Maya",    "voice": "af_heart",  "lang": "en-us", "speed": 1.05,
+                 "skin": "#8d5a3b", "hair": "#2a1a12", "hairStyle": "curly", "top": "#ffc93c", "topStyle": "hoodie" },
+    "jordan":  { "name": "Jordan",  "voice": "am_puck",   "lang": "en-us", "speed": 1.05,
+                 "skin": "#f1c7a3", "hair": "#6b4a2b", "hairStyle": "beanie", "hat": "#2e8b57", "top": "#3a4a6b", "topStyle": "hoodie" },
+    "camille": { "name": "Camille", "voice": "ff_siwis",  "lang": "fr-fr", "speed": 1.0,
+                 "skin": "#f6d5bd", "hair": "#b5452b", "hairStyle": "bob", "top": "#ffffff", "top2": "#1f3a93", "topStyle": "stripes" },
+    "patel":   { "name": "Ms. Patel", "voice": "bf_emma", "lang": "en-gb", "speed": 1.0,
+                 "skin": "#b07850", "hair": "#1b1b1b", "hairStyle": "bun", "top": "#8e5aa8", "top2": "#f4efe6", "topStyle": "cardigan", "glasses": true }
+  },
+  "scenes": [
+    { "bg": "auditorium", "cast": [ { "id": "maya", "x": 0.5 } ],
+      "lines": [
+        { "who": "maya", "expr": "shocked", "text": "In about thirty seconds, I have to translate a speech from French. Live. In front of six hundred people." },
+        { "who": "maya", "expr": "nervous", "text": "Small problem. I don't speak French." },
+        { "who": "maya", "expr": "neutral", "text": "Okay. Let me back up." }
+      ] },
+    { "bg": "classroom", "cast": [ { "id": "maya", "x": 0.32 }, { "id": "jordan", "x": 0.68 } ],
+      "lines": [
+        { "who": "maya", "expr": "happy", "text": "Two weeks ago, the new semester started, and I ended up sitting next to Jordan." },
+        { "who": "maya", "expr": "happy", "text": "Jordan. Who skates, who draws on his own shoes, and who had never said a single word to me." },
+        { "who": "jordan", "expr": "neutral", "text": "Hey. Is that a French book?" },
+        { "who": "maya", "expr": "nervous", "text": "It was not a French book. It was a cookbook called Easy Croissants. My mom put it in my bag by mistake." },
+        { "who": "maya", "expr": "happy", "text": "Oui. I'm actually... fluent." },
+        { "who": "jordan", "expr": "shocked", "text": "No way. That's so cool." },
+        { "who": "maya", "expr": "nervous", "react": { "jordan": "happy" }, "text": "And that's how it started. My entire knowledge of French was the word croissant, and a three day streak on a language app." }
+      ] },
+    { "bg": "classroom", "cast": [ { "id": "maya", "x": 0.22 }, { "id": "patel", "x": 0.5 }, { "id": "camille", "x": 0.78 } ],
+      "lines": [
+        { "who": "patel", "expr": "happy", "text": "Great news, everyone! Our exchange student from Lyon, Camille, starts today." },
+        { "who": "patel", "expr": "happy", "text": "And Maya, I hear you're fluent in French. You'll be Camille's buddy!" },
+        { "who": "maya", "expr": "shocked", "text": "I felt my soul leave my body." },
+        { "who": "camille", "expr": "happy", "text": "Bonjour! Je suis tellement contente d'être ici!" },
+        { "who": "maya", "expr": "nervous", "text": "I smiled, nodded, and said the only French word I knew." },
+        { "who": "maya", "expr": "happy", "react": { "camille": "confused" }, "text": "Croissant!" }
+      ] },
+    { "bg": "cafeteria", "cast": [ { "id": "maya", "x": 0.3 }, { "id": "camille", "x": 0.62 } ],
+      "lines": [
+        { "who": "maya", "expr": "neutral", "text": "For the next week, I basically lived inside a translation app." },
+        { "who": "maya", "expr": "nervous", "prop": { "type": "phone", "top": "Bonjour, ça va ?", "bottom": "Translating..." },
+          "text": "Every time Camille talked, I'd type it in under the table, wait, and pray." },
+        { "who": "maya", "expr": "happy", "prop": { "type": "phone", "top": "I love your jacket", "bottom": "Je suis un ananas." },
+          "text": "One day, I tried to tell her I loved her jacket." },
+        { "who": "maya", "expr": "sad", "react": { "camille": "shocked" }, "text": "Based on her face, I had actually said: I am a pineapple." },
+        { "who": "camille", "expr": "laugh", "text": "Un ananas! Ha ha ha!" },
+        { "who": "maya", "expr": "neutral", "react": { "camille": "happy" }, "text": "She laughed so hard she cried. And weirdly, she never corrected me. She just kept sitting with me at lunch." }
+      ] },
+    { "bg": "hallway", "cast": [ { "id": "maya", "x": 0.33 }, { "id": "jordan", "x": 0.67 } ],
+      "lines": [
+        { "who": "jordan", "expr": "happy", "text": "You two are, like, best friends now. You should translate her speech at the welcome assembly!" },
+        { "who": "maya", "expr": "shocked", "text": "Before I could say no, he had already told the principal." },
+        { "who": "maya", "expr": "sad", "text": "Which brings us back to... right now." }
+      ] },
+    { "bg": "auditorium", "cast": [ { "id": "maya", "x": 0.3 }, { "id": "camille", "x": 0.66 } ], "podium": 0.66,
+      "lines": [
+        { "who": "camille", "expr": "happy", "text": "Bonjour à tous. Merci beaucoup de m'accueillir dans votre école." },
+        { "who": "maya", "expr": "nervous", "text": "Six hundred faces stared at me. My brain was completely empty." },
+        { "who": "maya", "expr": "nervous", "text": "I opened my mouth, ready to say croissant again, when..." },
+        { "who": "camille", "expr": "happy", "lang": "en-us", "speed": 0.95, "whisper": true, "text": "Hello everyone. Thank you so much for welcoming me to your school." },
+        { "who": "maya", "expr": "shocked", "text": "Camille was whispering the translation to me. In perfect English." },
+        { "who": "maya", "expr": "happy", "text": "So I repeated every single word. And honestly? I crushed it." }
+      ] },
+    { "bg": "hallway", "cast": [ { "id": "maya", "x": 0.35 }, { "id": "camille", "x": 0.65 } ],
+      "lines": [
+        { "who": "maya", "expr": "confused", "text": "You speak English?!" },
+        { "who": "camille", "expr": "happy", "lang": "en-us", "text": "Of course. I've known you don't speak French since Monday." },
+        { "who": "camille", "expr": "laugh", "lang": "en-us", "text": "You told me your favorite food was le hamburger with frites of the potato." },
+        { "who": "maya", "expr": "sad", "text": "Then why didn't you say anything?" },
+        { "who": "camille", "expr": "happy", "lang": "en-us", "react": { "maya": "happy" }, "text": "Because you were the only one brave enough to talk to the new girl. Even as a pineapple." }
+      ] },
+    { "bg": "classroom", "cast": [ { "id": "maya", "x": 0.32 }, { "id": "jordan", "x": 0.68 } ],
+      "lines": [
+        { "who": "maya", "expr": "neutral", "text": "The next day, I told Jordan the truth." },
+        { "who": "jordan", "expr": "laugh", "text": "Honestly? Faking French for two whole weeks is way cooler than actually speaking it." },
+        { "who": "maya", "expr": "happy", "prop": { "type": "badge", "text": "🔥 41 day streak" }, "text": "Camille is teaching me real French now. My streak is at forty one days." },
+        { "who": "maya", "expr": "happy", "text": "So, what's the dumbest lie you've ever told? Tell me in the comments." }
+      ] }
+  ]
+}
