@@ -6,9 +6,14 @@ export interface TextSource {
   generate(item: Item, imagePaths: string[]): Promise<SiteText>;
 }
 
-export class TextSourceUnavailable extends Error {}
+/** Texten kunde inte hämtas. status är HTTP-svaret som appen ger. */
+export class TextSourceUnavailable extends Error {
+  constructor(message: string, readonly status = 501) {
+    super(message);
+  }
+}
 
-/** Fas 1: ingen automatisk text. Användaren klistrar in själv. */
+/** Ingen automatisk text. Användaren klistrar in själv. */
 export class NoTextSource implements TextSource {
   readonly name = 'ingen';
   async generate(): Promise<SiteText> {

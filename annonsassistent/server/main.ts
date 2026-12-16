@@ -2,14 +2,14 @@ import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { createApp } from './app.ts';
 import { ItemStore } from './store.ts';
-import { NoTextSource } from './textSource.ts';
+import { TraderaTextSource } from './traderaTextSource.ts';
 
 const PORT = 5170;
 const root = path.join(import.meta.dirname, '..');
 
 const app = createApp({
   store: new ItemStore(path.join(root, 'data')),
-  textSource: new NoTextSource(),
+  textSource: new TraderaTextSource({ profileDir: path.join(root, 'data', 'chrome-profil') }),
   clientDir: path.join(root, 'dist'),
 });
 

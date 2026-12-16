@@ -167,7 +167,7 @@ export function createApp(opts: { store: ItemStore; textSource: TextSource; clie
     try {
       res.json(await textSource.generate(item, paths));
     } catch (e) {
-      if (e instanceof TextSourceUnavailable) throw new HttpError(501, e.message);
+      if (e instanceof TextSourceUnavailable) throw new HttpError(e.status, e.message);
       throw e;
     }
   });

@@ -62,14 +62,21 @@ export default function ItemView({ id }: { id: string }) {
     );
   };
 
+  const hasText = SITES.some((s) => item.texts[s].title || item.texts[s].description);
+
   const fetchText = () =>
+    (!hasText || confirm('Ersätta rubrik och beskrivning för alla sajter med ny text från Traderas AI?')) &&
     run(async () => {
       setBusy(true);
+      setMessage('Traderas AI skriver texten. Chrome-fönstret på datorn arbetar, det tar upp till en minut…');
       try {
         const text = await generateText(item.id);
         setDraft(text);
         show(await updateItem(item.id, { texts: Object.fromEntries(SITES.map((s) => [s, text])) }));
-        setMessage('Texten är ifylld för alla sajter');
+        setMessage('Texten är ifylld för Tradera, Vinted och Blocket. Läs igenom och ändra vid behov.');
+      } catch (e) {
+        setMessage('');
+        throw e;
       } finally {
         setBusy(false);
       }
@@ -123,7 +130,7 @@ export default function ItemView({ id }: { id: string }) {
         />
       </label>
 
-      <button onClick={fetchText} disabled={busy}>{busy ? 'Hämtar text…' : 'Hämta text automatiskt'}</button>
+      <button onClick={fetchText} disabled={busy}>{busy ? 'Skapar text…' : 'Skapa text'}</button>
 
       {error && <p className="error" role="alert">{error}</p>}
       {message && <p className="notice" role="status">{message}</p>}

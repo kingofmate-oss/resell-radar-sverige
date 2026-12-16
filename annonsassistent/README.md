@@ -44,7 +44,18 @@ bort mappen `node_modules` och dubbelklicka på `starta.bat` igen.
 - **Ny artikel:** fota eller välj bilder, en eller flera åt gången (JPG, PNG
   eller WebP, högst 20 bilder och 25 MB per bild), skriv priset i hela kronor
   och spara.
-- **Text:** skriv rubrik och beskrivning på en flik och tryck
+- **Skapa text:** tryck "Skapa text". Appen öppnar ett eget Chrome-fönster på
+  datorn, lägger in bilderna på Traderas sida för ny annons, trycker
+  "Fortsätt" och hämtar rubriken och beskrivningen som Traderas AI skriver.
+  Sedan tar den bort utkastet den skapade på Tradera och stänger fönstret.
+  Texten fylls i för Tradera, Vinted och Blocket. Det tar ungefär 20 sekunder.
+  Roboten trycker aldrig på Publicera. Bara JPG- och PNG-bilder skickas till
+  Tradera.
+- **Första gången** du trycker "Skapa text" visas Traderas inloggning i
+  robotens Chrome-fönster. Logga in där och tryck "Skapa text" igen.
+  Inloggningen sparas i `data\chrome-profil` och delas inte med din vanliga
+  Chrome.
+- **Text för hand:** skriv rubrik och beskrivning på en flik och tryck
   "Använd den här texten för alla sajter". Ändra sedan per sajt om du vill.
 - **Lägga upp:** "Kopiera rubrik", "Kopiera beskrivning", "Spara bild" och
   "Öppna ny annons". Klistra in på sajten och publicera. Tryck sedan
@@ -58,9 +69,8 @@ bort mappen `node_modules` och dubbelklicka på `starta.bat` igen.
 Allt sparas i mappen `annonsassistent\data` på datorn (`items.json` och
 bilderna). Kopiera den mappen om du vill ha en säkerhetskopia.
 
-## Kommer i fas 2
+## Kommer senare
 
-- Traderas egen AI skriver texten automatiskt ("Hämta text automatiskt").
 - Tailscale, så att appen går att installera på hemskärmen, kan dela direkt
   till sajternas appar och nås även utanför hemmet.
 

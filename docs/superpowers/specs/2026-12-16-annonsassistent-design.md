@@ -60,8 +60,14 @@ att köra, helst inget.
   fungera tills appen uppdateras. Därför finns alltid en reserv: ett fält där
   användaren klistrar in eller skriver texten själv.
 - **Utkast på Tradera.** Formuläret kan spara ett utkast på användarens konto
-  när bilder läggs in. Hur det hanteras (lämnas, återanvänds när användaren
-  publicerar på Tradera, eller tas bort) avgörs när formuläret är kartlagt.
+  när bilder läggs in. Beslutat 2026-12-16: roboten tar bort det utkast den
+  själv skapade (Sälja → Utkast → Radera utkast) och rör aldrig andra utkast.
+
+  Kartlagt 2026-12-16: på `/selling/new` skapas ett utkast direkt. När bilder
+  lagts in i `input[name=imageInput]` visas knappen "Fortsätt"
+  (`data-test-syi-continue-button`). Efter Fortsätt fyller Traderas AI i
+  rubrik (`#shortDescription`), beskrivning (`#tip-tap-editor`) och kategori
+  inom några sekunder.
 - **Kartläggning kräver användarens dator.** Utvecklingsmiljön når inte
   tradera.com. Exakt hur formuläret fungerar (var bilder laddas upp, hur
   AI-texten startas och var den visas) måste tas fram på användarens dator,
