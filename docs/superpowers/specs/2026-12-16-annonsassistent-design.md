@@ -124,5 +124,5 @@ kopiera beskrivning och spara bilder finns alltid kvar som reserv.
 
 ## Öppna frågor till användaren
 
-Inga kvar. Vilket operativsystem datorn har (Windows eller Mac) behövs
-till installationsguiden och frågas i planen.
+Inga kvar. Användarens dator kör Windows, så installation och start ska
+fungera och beskrivas för Windows.
