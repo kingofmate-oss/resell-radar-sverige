@@ -16,9 +16,10 @@ annonsen blir redo för alla tre sajterna.
   användaren alltid själv).
 - AI-genererad rubrik och beskrivning utifrån bilderna och stödorden,
   anpassad per sajt. Texten går alltid att redigera före publicering.
-- Tradera: publicera direkt från appen via Traderas API.
-- Vinted och Blocket: appen förbereder allt (kopiera text, spara bilder,
-  öppna sidan för ny annons) och användaren trycker själv på publicera.
+- Alla tre sajterna (Tradera, Vinted, Blocket): appen förbereder allt
+  (kopiera text, spara bilder, öppna sidan för ny annons) och användaren
+  trycker själv på publicera. Användaren valde 2026-12-16 att inte publicera
+  direkt på Tradera via API.
 - Översikt över alla artiklar med status per sajt: ej upplagd, upplagd, såld.
 - När en artikel markeras som såld påminner appen om att ta bort annonsen på
   de andra sajterna, så samma sak inte säljs två gånger.
@@ -43,22 +44,17 @@ annonsen blir redo för alla tre sajterna.
 ## Begränsningar
 
 - Vinted och Blocket saknar öppet API för privatpersoners annonser.
-- Traderas API för att lägga upp annonser är inte bekräftat än: dokumentationen
-  kunde inte läsas från utvecklingsmiljön. Kräver troligen ett
-  utvecklarkonto hos Tradera (app-id och nyckel) och att användaren
-  godkänner appen för sitt Tradera-konto. Måste bekräftas först i planen.
 - AI-texter kostar en liten summa per anrop och kräver en API-nyckel hos
   Anthropic.
 
 ## Vägar vi övervägde
 
 1. **Webbapp med liten server (vald).** Ett mobilanpassat gränssnitt och en
-   server som håller API-nycklar, bilder och data, och som pratar med Claude
-   och Tradera. Nycklarna stannar på servern, och samma app fungerar i mobil
+   server som håller API-nyckeln, bilder och data, och som pratar med Claude. Nycklarna stannar på servern, och samma app fungerar i mobil
    och dator.
 2. **Ren webbapp utan server.** Enklare att driftsätta, men API-nycklarna
-   hamnar i webbläsaren och Tradera-anropen stoppas av CORS. Förkastad av
-   samma skäl som Resell Radar fick problem.
+   hamnar i webbläsaren. Förkastad av samma skäl som Resell Radar fick
+   problem.
 3. **Webbläsarautomatisering för Vinted och Blocket.** Skulle ge "allt
    automatiskt", men bryter mot villkoren, riskerar kontot och går sönder när
    sajterna ändras. Förkastad, se anti-mål.
@@ -71,11 +67,9 @@ annonsen blir redo för alla tre sajterna.
   valfria stödord, pris i kronor. Knapp "Skapa text".
 - **Granska:** en flik per sajt med rubrik och beskrivning, redigerbara.
   "Skapa ny text" kan köras om.
-- **Publicera:**
-  - Tradera: "Publicera på Tradera", visar resultat och länk till annonsen.
-  - Vinted och Blocket: "Kopiera rubrik", "Kopiera beskrivning",
-    "Spara bilder" och "Öppna ny annons". Sedan "Jag har lagt upp den", som
-    sätter status till upplagd.
+- **Publicera (samma för alla tre sajterna):** "Kopiera rubrik",
+  "Kopiera beskrivning", "Spara bilder" och "Öppna ny annons". Sedan
+  "Jag har lagt upp den", som sätter status till upplagd.
 - **Markera som såld:** väljer var den såldes. Appen listar de andra sajterna
   där den är upplagd, med en påminnelse om att ta bort dem.
 
@@ -86,7 +80,7 @@ annonsen blir redo för alla tre sajterna.
 - AI: Claude via Anthropics API, en modell som kan läsa bilder. Exakt modell
   väljs i planen. En prompt per sajt med regler om längd och ton, och att
   bara beskriva det som syns eller står i stödorden.
-- Nycklar (Anthropic, Tradera) bara i serverns miljövariabler.
+- Anthropic-nyckeln bara i serverns miljövariabler.
 - Byggs i den här katalogen som ett nytt projekt i en egen mapp, eftersom
   utvecklingsmiljön bara kan pusha till det här repot. Kan flyttas till ett
   eget repo senare.
@@ -95,11 +89,9 @@ annonsen blir redo för alla tre sajterna.
 
 - Exakt databasschema och API mellan gränssnitt och server.
 - Hur bilder komprimeras och skalas innan de skickas till AI.
-- Felhantering och omförsök mot Claude och Tradera.
-- Om Traderas API visar sig inte klara uppläggning: Tradera behandlas som
-  Vinted och Blocket (förbered och publicera själv) tills vidare.
+- Felhantering och omförsök mot Claude.
 
 ## Öppna frågor till användaren
 
-1. Var ska appen köras? Se meddelandet i chatten.
-2. Har användaren ett utvecklarkonto hos Tradera?
+1. Var ska appen köras: på användarens egen dator eller på en server på
+   internet?
