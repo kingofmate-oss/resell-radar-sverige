@@ -1,7 +1,7 @@
 # Annonsassistent – design
 
 Datum: 2026-12-16
-Status: Godkänd i stora drag av användaren, öppna frågor längst ner.
+Status: Väntar på användarens godkännande av den här versionen.
 
 ## Syfte och varför
 
@@ -23,13 +23,17 @@ annonsen blir redo för alla tre sajterna.
 - Översikt över alla artiklar med status per sajt: ej upplagd, upplagd, såld.
 - När en artikel markeras som såld påminner appen om att ta bort annonsen på
   de andra sajterna, så samma sak inte säljs två gånger.
-- Fungerar bra i mobilen, så man kan fota och lägga in direkt.
+- Fungerar bra på användarens Android-telefon, så man kan fota och lägga in
+  direkt, och går att installera på hemskärmen.
+- Kostar inget att köra: appen körs på användarens egen dator. (AI-texterna
+  kostar fortfarande en liten summa per text hos Anthropic.)
 
 ## Icke-mål
 
 - Ingen automatisk prissättning eller prisförslag.
 - Ingen hantering av köpare, meddelanden, frakt eller betalning.
 - Inga flera användare eller konton, appen är för en person.
+- Ingen betald server på internet och ingen app i Play Butik.
 
 ## Anti-mål (räknas som misslyckande även om det fungerar tekniskt)
 
@@ -73,9 +77,34 @@ annonsen blir redo för alla tre sajterna.
 - **Markera som såld:** väljer var den såldes. Appen listar de andra sajterna
   där den är upplagd, med en påminnelse om att ta bort dem.
 
+## Var appen körs (beslutat 2026-12-16)
+
+Användaren vill köra gratis på sin egen dator och använda appen från sin
+Android-telefon.
+
+- Servern körs på användarens dator. Data och bilder ligger där.
+- Telefonen når den via **Tailscale** (gratis för privat bruk), som ger en
+  privat HTTPS-adress. Det behövs för att Android ska kunna installera
+  appen på hemskärmen och använda Dela-knappen, och gör att appen fungerar
+  även utanför hemmet så länge datorn är på. (Mitt val, se nedan.)
+- Reserv utan Tailscale: telefonen når appen via datorns adress på samma
+  wifi. Fotografering och uppladdning fungerar, men inte installation på
+  hemskärmen eller Dela-knappen. Då används kopiera och spara.
+- Appen fungerar bara när datorn är påslagen.
+
+## Dela till sajternas appar
+
+På Android försöker appen dela bilder och text direkt till Vinted-,
+Tradera- eller Blocket-appen via systemets Dela-funktion. Det är osäkert hur
+bra de apparna tar emot det, så det ska testas tidigt. Kopiera rubrik,
+kopiera beskrivning och spara bilder finns alltid kvar som reserv.
+
 ## Tekniska val (mina val, kan ändras)
 
-- Gränssnitt: React + TypeScript + Vite, samma som i Resell Radar.
+- Gränssnitt: React + TypeScript + Vite, samma som i Resell Radar, som
+  installerbar webbapp (PWA) för Android.
+- Åtkomst från telefonen via Tailscale (se ovan). Inget eget lösenord
+  behövs, eftersom bara användarens egna enheter når adressen.
 - Server: Node + TypeScript. Data i SQLite, bilder som filer på servern.
 - AI: Claude via Anthropics API, en modell som kan läsa bilder. Exakt modell
   väljs i planen. En prompt per sajt med regler om längd och ton, och att
@@ -93,5 +122,5 @@ annonsen blir redo för alla tre sajterna.
 
 ## Öppna frågor till användaren
 
-1. Var ska appen köras: på användarens egen dator eller på en server på
-   internet?
+Inga kvar. Vilket operativsystem datorn har (Windows eller Mac) behövs
+till installationsguiden och frågas i planen.
