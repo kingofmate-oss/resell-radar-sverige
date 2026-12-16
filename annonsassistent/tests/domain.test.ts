@@ -49,3 +49,21 @@ test('funktionerna muterar inte indata', () => {
   markSold(it, 'vinted');
   expect(JSON.stringify(it)).toBe(before);
 });
+
+test('efter försäljning kan andra sajter markeras som borttagna (ej_upplagd)', () => {
+  let it = setStatus(base(), 'blocket', 'upplagd');
+  it = markSold(it, 'tradera').item;
+  const removed = setStatus(it, 'blocket', 'ej_upplagd');
+  expect(removed.status.blocket).toBe('ej_upplagd');
+  expect(removed.status.tradera).toBe('sald');
+});
+
+test('efter försäljning kan den sålda sajtens status inte ändras', () => {
+  const sold = markSold(base(), 'tradera').item;
+  expect(() => setStatus(sold, 'tradera', 'ej_upplagd')).toThrow();
+});
+
+test('markSold på redan såld artikel kastar', () => {
+  const sold = markSold(base(), 'tradera').item;
+  expect(() => markSold(sold, 'vinted')).toThrow('redan såld');
+});

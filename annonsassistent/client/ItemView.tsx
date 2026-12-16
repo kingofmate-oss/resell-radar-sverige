@@ -15,6 +15,7 @@ export default function ItemView({ id }: { id: string }) {
   const [price, setPrice] = useState('');
   const [notes, setNotes] = useState('');
   const [message, setMessage] = useState('');
+  const [copyNote, setCopyNote] = useState('');
   const [error, setError] = useState('');
   const [soldInfo, setSoldInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,9 +57,8 @@ export default function ItemView({ id }: { id: string }) {
   };
 
   const copy = async (text: string, what: string) => {
-    setError('');
-    setMessage(
-      (await copyText(text)) ? `${what} kopierad` : 'Kunde inte kopiera – markera texten och kopiera själv',
+    setCopyNote(
+      (await copyText(text)) ? `✓ ${what} kopierad` : 'Kunde inte kopiera – markera texten och kopiera själv',
     );
   };
 
@@ -136,6 +136,7 @@ export default function ItemView({ id }: { id: string }) {
             aria-selected={s === site}
             onClick={() => {
               saveDraftIfChanged();
+              setCopyNote('');
               setSite(s);
               setDraft(item.texts[s]);
             }}
@@ -174,6 +175,12 @@ export default function ItemView({ id }: { id: string }) {
             Öppna ny annons på {SITE_LABELS[site]}
           </a>
         </div>
+        <p className="muted copy-note" role="status">{copyNote}</p>
+        {item.soldOn && status === 'upplagd' && (
+          <button className="primary" onClick={() => run(async () => show(await setSiteStatus(item.id, site, 'ej_upplagd')))}>
+            Jag har tagit bort annonsen
+          </button>
+        )}
         {!item.soldOn && (
           <button
             className={status === 'upplagd' ? '' : 'primary'}
@@ -191,7 +198,9 @@ export default function ItemView({ id }: { id: string }) {
         {!item.soldOn && (
           <div className="row">
             {SITES.map((s) => (
-              <button key={s} onClick={() => sell(s)}>Såld på {SITE_LABELS[s]}</button>
+              <button key={s} onClick={() => confirm(`Markera som såld på ${SITE_LABELS[s]}? Det går inte att ångra.`) && sell(s)}>
+                Såld på {SITE_LABELS[s]}
+              </button>
             ))}
           </div>
         )}

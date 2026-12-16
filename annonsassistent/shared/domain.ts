@@ -28,12 +28,15 @@ export function newItem(fields: {
   };
 }
 
+/** Efter försäljning får bara övriga sajter sättas till ej_upplagd (annonsen borttagen). */
 export function setStatus(item: Item, site: Site, status: 'ej_upplagd' | 'upplagd'): Item {
-  if (item.soldOn) throw new Error('Artikeln är redan såld');
+  if (item.soldOn && (status === 'upplagd' || site === item.soldOn))
+    throw new Error('Artikeln är redan såld');
   return { ...item, status: { ...item.status, [site]: status } };
 }
 
 export function markSold(item: Item, site: Site): { item: Item; removeFrom: Site[] } {
+  if (item.soldOn) throw new Error('Artikeln är redan såld');
   const removeFrom = SITES.filter((s) => s !== site && item.status[s] === 'upplagd');
   return {
     item: { ...item, soldOn: site, status: { ...item.status, [site]: 'sald' } },

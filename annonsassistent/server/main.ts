@@ -13,10 +13,21 @@ const app = createApp({
   clientDir: path.join(root, 'dist'),
 });
 
-app.listen(PORT, '0.0.0.0', () => {
+const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Annonsassistent körs. På den här datorn: http://localhost:${PORT}`);
   for (const nets of Object.values(networkInterfaces()))
     for (const net of nets ?? [])
       if (net.family === 'IPv4' && !net.internal) console.log(`Öppna på telefonen: http://${net.address}:${PORT}`);
   console.log('Stäng det här fönstret för att stänga av appen.');
+});
+
+server.requestTimeout = 15 * 60 * 1000; // stora mobilbilder över wifi kan ta tid
+
+server.on('error', (err: NodeJS.ErrnoException) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`Appen körs redan (port ${PORT} används). Stäng det andra fönstret och försök igen.`);
+  } else {
+    console.error('Appen kunde inte starta:', err.message);
+  }
+  process.exit(1);
 });

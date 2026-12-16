@@ -5,13 +5,11 @@ import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
 import { markSold, newItem, parsePrice, PRICE_ERROR, setStatus } from '../shared/domain.ts';
+import { ERRORS, EXT_BY_MIME, MAX_FILE_BYTES, MAX_FILES } from '../shared/limits.ts';
 import { SITES, type Item, type Site, type SiteText } from '../shared/types.ts';
 import type { ItemStore } from './store.ts';
 import { TextSourceUnavailable, type TextSource } from './textSource.ts';
 
-const MAX_FILES = 20;
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
-const EXT_BY_MIME: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const IMAGE_FILE = /^\d+\.(jpg|png|webp)$/;
 
@@ -43,7 +41,7 @@ export function createApp(opts: { store: ItemStore; textSource: TextSource; clie
     limits: { fileSize: MAX_FILE_BYTES, files: MAX_FILES },
     fileFilter: (_req, file, cb) => {
       if (EXT_BY_MIME[file.mimetype]) cb(null, true);
-      else cb(new HttpError(400, 'Bildformatet stöds inte (använd JPG, PNG eller WebP)'));
+      else cb(new HttpError(400, ERRORS.badFormat));
     },
   }).array('images');
 
@@ -72,13 +70,13 @@ export function createApp(opts: { store: ItemStore; textSource: TextSource; clie
     upload(req, res, async (err: unknown) => {
       try {
         if (err instanceof multer.MulterError) {
-          if (err.code === 'LIMIT_FILE_SIZE') throw new HttpError(413, 'Bilden är för stor (högst 25 MB)');
-          if (err.code === 'LIMIT_FILE_COUNT') throw new HttpError(400, `Högst ${MAX_FILES} bilder per artikel`);
+          if (err.code === 'LIMIT_FILE_SIZE') throw new HttpError(413, ERRORS.tooBig);
+          if (err.code === 'LIMIT_FILE_COUNT') throw new HttpError(400, ERRORS.tooMany);
           throw new HttpError(400, 'Uppladdningen misslyckades');
         }
         if (err) throw err;
         const files = (req.files as Express.Multer.File[] | undefined) ?? [];
-        if (files.length === 0) throw new HttpError(400, 'Lägg till minst en bild');
+        if (files.length === 0) throw new HttpError(400, ERRORS.noImages);
         const item = newItem({
           id,
           createdAt: new Date().toISOString(),
@@ -99,39 +97,62 @@ export function createApp(opts: { store: ItemStore; textSource: TextSource; clie
     res.json(await loadItem(req.params.id));
   });
 
+  // Läs-ändra-skriv sker i lagringens kö, så samtidiga anrop inte skriver över varandra.
+  const update = async (id: string, change: (item: Item) => Item): Promise<Item> => {
+    const updated = await store.update(id, change);
+    if (!updated) throw new HttpError(404, 'Artikeln finns inte');
+    return updated;
+  };
+
   app.patch('/api/items/:id', async (req, res) => {
-    const item = await loadItem(req.params.id);
     const body = req.body ?? {};
-    const updated: Item = { ...item, texts: { ...item.texts } };
-    if (body.price !== undefined) updated.price = price(body.price);
-    if (body.notes !== undefined) updated.notes = String(body.notes);
+    const newPrice = body.price !== undefined ? price(body.price) : undefined;
+    const texts: Partial<Record<Site, SiteText>> = {};
     if (body.texts && typeof body.texts === 'object') {
       for (const [site, text] of Object.entries(body.texts as Record<string, Partial<SiteText>>)) {
         if (!isSite(site)) throw new HttpError(400, 'Okänd sajt');
-        updated.texts[site] = { title: String(text?.title ?? ''), description: String(text?.description ?? '') };
+        texts[site] = { title: String(text?.title ?? ''), description: String(text?.description ?? '') };
       }
     }
-    await store.save(updated);
-    res.json(updated);
+    res.json(
+      await update(req.params.id, (item) => ({
+        ...item,
+        price: newPrice ?? item.price,
+        notes: body.notes !== undefined ? String(body.notes) : item.notes,
+        texts: { ...item.texts, ...texts },
+      })),
+    );
   });
 
   app.post('/api/items/:id/status', async (req, res) => {
     const { site, status } = req.body ?? {};
     if (!isSite(site) || (status !== 'upplagd' && status !== 'ej_upplagd'))
       throw new HttpError(400, 'Ogiltig sajt eller status');
-    const item = await loadItem(req.params.id);
-    if (item.soldOn) throw new HttpError(409, 'Artikeln är redan såld');
-    const updated = setStatus(item, site, status);
-    await store.save(updated);
-    res.json(updated);
+    res.json(
+      await update(req.params.id, (item) => {
+        try {
+          return setStatus(item, site, status);
+        } catch (e) {
+          throw new HttpError(409, (e as Error).message);
+        }
+      }),
+    );
   });
 
   app.post('/api/items/:id/sold', async (req, res) => {
     const { site } = req.body ?? {};
     if (!isSite(site)) throw new HttpError(400, 'Ogiltig sajt');
-    const result = markSold(await loadItem(req.params.id), site);
-    await store.save(result.item);
-    res.json(result);
+    let removeFrom: Site[] = [];
+    const item = await update(req.params.id, (current) => {
+      try {
+        const r = markSold(current, site);
+        removeFrom = r.removeFrom;
+        return r.item;
+      } catch (e) {
+        throw new HttpError(409, (e as Error).message);
+      }
+    });
+    res.json({ item, removeFrom });
   });
 
   app.delete('/api/items/:id', async (req, res) => {

@@ -58,3 +58,35 @@ test('trasig items.json ger fel och skrivs inte över', async () => {
   const store = new ItemStore(dir);
   await expect(store.list()).rejects.toThrow('items.json');
 });
+
+test('update kör läs-ändra-skriv i kön så att samtidiga ändringar inte skriver över varandra', async () => {
+  const store = new ItemStore(dir);
+  await store.save(item('a', '2026-01-01T00:00:00.000Z'));
+  await Promise.all([
+    store.update('a', (i) => ({ ...i, price: 500 })),
+    store.update('a', (i) => ({ ...i, notes: 'ny' })),
+  ]);
+  const a = await store.get('a');
+  expect(a?.price).toBe(500);
+  expect(a?.notes).toBe('ny');
+});
+
+test('update på saknad artikel ger undefined och skriver inget', async () => {
+  const store = new ItemStore(dir);
+  expect(await store.update('saknas', (i) => i)).toBeUndefined();
+  expect(await store.list()).toEqual([]);
+});
+
+test('rename som tillfälligt misslyckas (Windows EPERM) provas igen', async () => {
+  let failures = 2;
+  const store = new ItemStore(dir, {
+    rename: async (from, to) => {
+      if (failures-- > 0) throw Object.assign(new Error('låst'), { code: 'EPERM' });
+      const { rename } = await import('node:fs/promises');
+      await rename(from, to);
+    },
+  });
+  await store.save(item('a', '2026-01-01T00:00:00.000Z'));
+  expect((await store.get('a'))?.id).toBe('a');
+  expect(failures).toBe(-1); // två misslyckade försök + ett lyckat
+});

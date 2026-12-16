@@ -122,3 +122,29 @@ test('DELETE tar bort artikeln', async () => {
   expect((await request(app).delete(`/api/items/${item.id}`)).status).toBe(204);
   expect((await request(app).get(`/api/items/${item.id}`)).status).toBe(404);
 });
+
+test('samtidig textändring och såld-markering tappar ingetdera', async () => {
+  for (let run = 0; run < 5; run++) {
+    const { body: item } = await create();
+    await Promise.all([
+      request(app).patch(`/api/items/${item.id}`).send({ texts: { tradera: { title: 'T', description: 'D' } } }),
+      request(app).post(`/api/items/${item.id}/sold`).send({ site: 'tradera' }),
+    ]);
+    const { body: after } = await request(app).get(`/api/items/${item.id}`);
+    expect(after.soldOn).toBe('tradera');
+    expect(after.texts.tradera.title).toBe('T');
+  }
+});
+
+test('PATCH med okänd sajt ger 400', async () => {
+  const { body: item } = await create();
+  const res = await request(app).patch(`/api/items/${item.id}`).send({ texts: { ebay: { title: 'x', description: '' } } });
+  expect(res.status).toBe(400);
+});
+
+test('sälja två gånger ger 409', async () => {
+  const { body: item } = await create();
+  await request(app).post(`/api/items/${item.id}/sold`).send({ site: 'tradera' });
+  const again = await request(app).post(`/api/items/${item.id}/sold`).send({ site: 'vinted' });
+  expect(again.status).toBe(409);
+});

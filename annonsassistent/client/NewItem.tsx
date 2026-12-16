@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createItem } from './api.ts';
+import { MAX_FILES } from '../shared/limits.ts';
+import { mergeFiles, validateNewItem } from './newItemFiles.ts';
 import { go } from './nav.ts';
 
 export default function NewItem() {
@@ -18,6 +20,8 @@ export default function NewItem() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    const problem = validateNewItem({ price, files });
+    if (problem) return setError(problem);
     setError('');
     setBusy(true);
     const form = new FormData();
@@ -37,18 +41,32 @@ export default function NewItem() {
     <form onSubmit={submit} className="stack">
       <h1>Ny artikel</h1>
       <label className="field">
-        <span>Bilder</span>
+        <span>Bilder – fota eller välj, en eller flera åt gången</span>
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
           multiple
-          onChange={(e) => setFiles([...(e.target.files ?? [])])}
+          onChange={(e) => {
+            const added = [...(e.target.files ?? [])];
+            setFiles((prev) => mergeFiles(prev, added));
+            e.target.value = ''; // så att nästa foto kan väljas direkt
+          }}
         />
       </label>
       {previews.length > 0 && (
-        <div className="thumbs">
-          {previews.map((u) => <img key={u} src={u} alt="" />)}
-        </div>
+        <>
+          <span className="muted">{files.length} av {MAX_FILES} bilder</span>
+          <div className="thumbs">
+            {previews.map((u, n) => (
+              <figure key={u}>
+                <img src={u} alt={`Bild ${n + 1}`} />
+                <button type="button" onClick={() => setFiles((prev) => prev.filter((_, i) => i !== n))}>
+                  Ta bort
+                </button>
+              </figure>
+            ))}
+          </div>
+        </>
       )}
       <label className="field">
         <span>Pris (kr)</span>

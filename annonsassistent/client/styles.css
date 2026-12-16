@@ -77,3 +77,4 @@ input, textarea, select {
 .tabs button[aria-selected='true'] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
 .notice { background: var(--ok-bg); color: var(--ok-text); border-radius: 10px; padding: 10px 12px; margin: 0; }
+.copy-note { margin: 0; min-height: 1.45em; }
