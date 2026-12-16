@@ -24,7 +24,7 @@ annonsen blir redo för alla tre sajterna.
 - När en artikel markeras som såld påminner appen om att ta bort annonsen på
   de andra sajterna, så samma sak inte säljs två gånger.
 - Fungerar bra på användarens Android-telefon, så man kan fota och lägga in
-  direkt, och går att installera på hemskärmen.
+  direkt.
 - Kostar inget att köra: appen körs på användarens egen dator. (AI-texterna
   kostar fortfarande en liten summa per text hos Anthropic.)
 
@@ -83,18 +83,20 @@ Användaren vill köra gratis på sin egen dator och använda appen från sin
 Android-telefon.
 
 - Servern körs på användarens dator. Data och bilder ligger där.
-- Telefonen når den via **Tailscale** (gratis för privat bruk), som ger en
-  privat HTTPS-adress. Det behövs för att Android ska kunna installera
-  appen på hemskärmen och använda Dela-knappen, och gör att appen fungerar
-  även utanför hemmet så länge datorn är på. (Mitt val, se nedan.)
-- Reserv utan Tailscale: telefonen når appen via datorns adress på samma
-  wifi. Fotografering och uppladdning fungerar, men inte installation på
-  hemskärmen eller Dela-knappen. Då används kopiera och spara.
+- Första versionen: telefonen når appen via datorns adress på hemmets
+  wifi. Användaren vill testa så först (beslutat 2026-12-16). Fotografering
+  och uppladdning fungerar. Installation på hemskärmen och Dela-knappen
+  kräver HTTPS och fungerar därför inte i den här versionen, så kopiera och
+  spara används.
+- Senare, om användaren vill: Tailscale (gratis för privat bruk) ger en
+  privat HTTPS-adress. Då går appen att installera på hemskärmen, Dela-knappen
+  fungerar, och appen nås även utanför hemmet så länge datorn är på.
+  Appen byggs så att detta bara är en inställning, ingen ombyggnad.
 - Appen fungerar bara när datorn är påslagen.
 
 ## Dela till sajternas appar
 
-På Android försöker appen dela bilder och text direkt till Vinted-,
+(Gäller när appen nås via HTTPS, se ovan.) På Android försöker appen dela bilder och text direkt till Vinted-,
 Tradera- eller Blocket-appen via systemets Dela-funktion. Det är osäkert hur
 bra de apparna tar emot det, så det ska testas tidigt. Kopiera rubrik,
 kopiera beskrivning och spara bilder finns alltid kvar som reserv.
@@ -103,8 +105,8 @@ kopiera beskrivning och spara bilder finns alltid kvar som reserv.
 
 - Gränssnitt: React + TypeScript + Vite, samma som i Resell Radar, som
   installerbar webbapp (PWA) för Android.
-- Åtkomst från telefonen via Tailscale (se ovan). Inget eget lösenord
-  behövs, eftersom bara användarens egna enheter når adressen.
+- Åtkomst från telefonen via hemmets wifi i första versionen. Servern
+  lyssnar bara på det lokala nätverket, inte mot internet.
 - Server: Node + TypeScript. Data i SQLite, bilder som filer på servern.
 - AI: Claude via Anthropics API, en modell som kan läsa bilder. Exakt modell
   väljs i planen. En prompt per sajt med regler om längd och ton, och att
